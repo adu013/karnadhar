@@ -14,7 +14,9 @@
 
 ---
 
-## License
+## License & Open-Source Guarantee
 
-Apache 2.0
+**100% Apache 2.0** — Free and open-source forever.  
+Karnadhar will never adopt BSL, SSPL, or proprietary source-available licenses, and requires no CLA from contributors.
+
 
