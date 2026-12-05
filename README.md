@@ -2,7 +2,7 @@
 
 > **Kubernetes-style YAML orchestration for AWS — zero HCL, zero state-file pain.**
 
-**Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, opionated, open-source Infrastructure-as-Code CLI written in Go. It brings declarative Kubernetes-style YAML manifests and live API reconciliation to cloud infrastructure—with automatic S3 audit history and zero `.tfstate` files to manage.
+**Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, opinionated, open-source Infrastructure-as-Code CLI written in Go. It brings declarative Kubernetes-style YAML manifests and live API reconciliation to cloud infrastructure—with automatic S3 audit history and zero `.tfstate` files to manage.
 
 ---
 
