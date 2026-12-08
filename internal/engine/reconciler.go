@@ -1,0 +1,285 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"os/user"
+	"time"
+
+	"github.com/adu013/karnadhar/internal/manifest"
+	"github.com/adu013/karnadhar/internal/migration"
+)
+
+type Action string
+
+const (
+	ActionCreate  Action = "CREATE"
+	ActionUpdate  Action = "UPDATE"
+	ActionReplace Action = "REPLACE"
+	ActionDelete  Action = "DELETE"
+	ActionNoop    Action = "NOOP"
+)
+
+type Diff struct {
+	Action  Action
+	Summary string
+}
+
+// Reconciler is implemented by every cloud resource provider (e.g., S3Bucket, VPC, Subnet).
+type Reconciler interface {
+	Kind() string
+	Plan(ctx context.Context, res manifest.ResourceManifest) (Diff, error)
+	Apply(ctx context.Context, res manifest.ResourceManifest) (map[string]string, error)
+	Destroy(ctx context.Context, res manifest.ResourceManifest) error
+}
+
+type PlanItem struct {
+	Resource manifest.ResourceManifest
+	Diff     Diff
+}
+
+type Engine struct {
+	reconcilers map[string]Reconciler
+	migrations  *migration.Manager
+}
+
+func New(migrationDir string) *Engine {
+	return &Engine{
+		reconcilers: make(map[string]Reconciler),
+		migrations:  migration.NewManager(migrationDir),
+	}
+}
+
+func (e *Engine) Register(r Reconciler) {
+	e.reconcilers[r.Kind()] = r
+}
+
+// TopoSort orders resources so dependencies are applied before dependents.
+func TopoSort(resources []manifest.ResourceManifest) ([]manifest.ResourceManifest, error) {
+	byID := make(map[string]manifest.ResourceManifest, len(resources))
+	for _, r := range resources {
+		byID[r.ID()] = r
+	}
+
+	const (
+		unvisited = 0
+		visiting  = 1
+		visited   = 2
+	)
+	state := make(map[string]int, len(resources))
+	var ordered []manifest.ResourceManifest
+
+	var visit func(id string) error
+	visit = func(id string) error {
+		if state[id] == visiting {
+			return fmt.Errorf("circular dependency detected involving %s", id)
+		}
+		if state[id] == visited {
+			return nil
+		}
+		res, ok := byID[id]
+		if !ok {
+			return fmt.Errorf("missing referenced resource %s", id)
+		}
+		state[id] = visiting
+		for _, dep := range res.Dependencies() {
+			if err := visit(dep); err != nil {
+				return err
+			}
+		}
+		state[id] = visited
+		ordered = append(ordered, res)
+		return nil
+	}
+
+	for _, r := range resources {
+		if err := visit(r.ID()); err != nil {
+			return nil, err
+		}
+	}
+	return ordered, nil
+}
+
+// Plan diffs all resources against live cloud state without mutating anything.
+func (e *Engine) Plan(ctx context.Context, resources []manifest.ResourceManifest) ([]PlanItem, error) {
+	ordered, err := TopoSort(resources)
+	if err != nil {
+		return nil, err
+	}
+
+	var items []PlanItem
+	for _, res := range ordered {
+		rec, ok := e.reconcilers[res.Kind]
+		if !ok {
+			return nil, fmt.Errorf("unsupported resources kind %q", res.Kind)
+		}
+		// If a resource still has unresolved ${...} refs during Plan (before exists),
+		// show a clean CREATE preview instead of failing.
+		if len(res.Dependencies()) > 0 {
+			items = append(items, PlanItem{
+				Resource: res,
+				Diff: Diff{
+					Action:  ActionCreate,
+					Summary: fmt.Sprintf("Plan %s %q (pending dependency resolution)", res.Kind, res.Name),
+				},
+			})
+			continue
+		}
+		diff, err := rec.Plan(ctx, res)
+		if err != nil {
+			return nil, fmt.Errorf("plan %s: %w", res.ID(), err)
+		}
+		items = append(items, PlanItem{Resource: res, Diff: diff})
+	}
+	return items, nil
+}
+
+// Migrate reconciles live infrastructure and writes <UTC>-update.csv, <UTC>-state.csv, and applied.csv.
+func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManifest) (string, []migration.UpdateRecord, error) {
+	ordered, err := TopoSort(resources)
+	if err != nil {
+		return "", nil, err
+	}
+
+	stateMap, err := e.migrations.LatestState()
+	if err != nil {
+		return "", nil, err
+	}
+
+	actor := currentActor()
+	outputs := make(map[string]map[string]string)
+	var updates []migration.UpdateRecord
+
+	for _, rawRes := range ordered {
+		rec, ok := e.reconcilers[rawRes.Kind]
+		if !ok {
+			return "", nil, fmt.Errorf("unsupported resources kind %q", rawRes.Kind)
+		}
+
+		res, err := rawRes.ResolveRefs(outputs)
+		if err != nil {
+			return "", nil, err
+		}
+
+		diff, err := rec.Plan(ctx, res)
+		if err != nil {
+			return "", nil, fmt.Errorf("plan %s: %w", res.ID(), err)
+		}
+
+		resOut, err := rec.Apply(ctx, res)
+		if err != nil {
+			return "", nil, fmt.Errorf("apply %s: %w", res.ID(), err)
+		}
+		outputs[res.ID()] = resOut
+
+		now := time.Now().UTC().Format(time.RFC3339)
+		cloudID := resOut["id"]
+
+		if diff.Action != ActionNoop {
+			updates = append(updates, migration.UpdateRecord{
+				Timestamp: now,
+				Actor:     actor,
+				Action:    string(diff.Action),
+				Kind:      res.Kind,
+				Name:      res.Name,
+				CloudID:   cloudID,
+				Details:   res.SpecSummary(),
+			})
+		}
+
+		stateMap[res.ID()] = migration.StateRecord{
+			Kind:        res.Kind,
+			Name:        res.Name,
+			CloudID:     cloudID,
+			SpecSummary: res.SpecSummary(),
+			UpdatedAt:   now,
+		}
+	}
+
+	if len(updates) == 0 {
+		return "", nil, nil
+	}
+
+	states := make([]migration.StateRecord, 0, len(stateMap))
+	for _, s := range stateMap {
+		states = append(states, s)
+	}
+
+	prefix, err := e.migrations.WriteMigration(updates, states)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := e.migrations.RecordApplied(prefix, actor); err != nil {
+		return "", nil, err
+	}
+	return prefix, updates, nil
+}
+
+// Destroy deletes resources in reverse dependency order and logs DELETE rows in migrations/.
+func (e *Engine) Destroy(ctx context.Context, resources []manifest.ResourceManifest) (string, []migration.UpdateRecord, error) {
+	ordered, err := TopoSort(resources)
+	if err != nil {
+		return "", nil, err
+	}
+
+	stateMap, err := e.migrations.LatestState()
+	if err != nil {
+		return "", nil, err
+	}
+
+	actor := currentActor()
+	var updates []migration.UpdateRecord
+
+	// Reverse order so dependents (e.g., Subnet) are destroyed before parents (e.g., VPC)
+	for i := len(ordered) - 1; i >= 0; i-- {
+		res := ordered[i]
+		rec, ok := e.reconcilers[res.Kind]
+		if !ok {
+			return "", nil, fmt.Errorf("unsupported resource kind %q", res.Kind)
+		}
+		if err := rec.Destroy(ctx, res); err != nil {
+			return "", nil, fmt.Errorf("destroy %s: %w", res.ID(), err)
+		}
+
+		cloudID := res.Name
+		if prev, exists := stateMap[res.ID()]; exists && prev.CloudID != "" {
+			cloudID = prev.CloudID
+		}
+		delete(stateMap, res.ID())
+
+		updates = append(updates, migration.UpdateRecord{
+			Timestamp: time.Now().UTC().Format(time.RFC3339),
+			Actor:     actor,
+			Action:    string(ActionDelete),
+			Kind:      res.Kind,
+			Name:      res.Name,
+			CloudID:   cloudID,
+			Details:   "destroyed",
+		})
+	}
+
+	if len(updates) == 0 {
+		return "", nil, nil
+	}
+
+	states := make([]migration.StateRecord, 0, len(stateMap))
+	for _, s := range stateMap {
+		states = append(states, s)
+	}
+
+	prefix, err := e.migrations.WriteMigration(updates, states)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := e.migrations.RecordApplied(prefix, actor); err != nil {
+		return "", nil, err
+	}
+	return prefix, updates, nil
+
+}
+func currentActor() string {
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		return u.Username
+	}
+	return "unknown"
+}

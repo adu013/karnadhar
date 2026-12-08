@@ -32,3 +32,11 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local test projects & generated migration CSVs
+test-project/
+test-infra/
+*-update.csv
+*-state.csv
+applied.csv
+.DS_Store

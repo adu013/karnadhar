@@ -1,0 +1,230 @@
+package manifest
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// ProjectConfig holds optinal settings from config.yaml
+type ProjectConfig struct {
+	Project string `yaml:"project"`
+	Region  string `yaml:"region"`
+}
+
+// ResourceManifest represents a single resource block inside a .kd.yaml file.
+type ResourceManifest struct {
+	Kind string         `yaml:"kind"`
+	Name string         `yaml:"name"`
+	Spec map[string]any `yaml:"spec"`
+}
+
+func (r ResourceManifest) ID() string {
+	return r.Kind + "/" + r.Name
+}
+
+func (r ResourceManifest) GetString(key, def string) string {
+	if r.Spec == nil {
+		return def
+	}
+	v, ok := r.Spec[key]
+	if !ok || v == nil {
+		return def
+	}
+	return fmt.Sprintf("%v", v)
+}
+
+func (r ResourceManifest) GetBool(key string, def bool) bool {
+	if r.Spec == nil {
+		return def
+	}
+	v, ok := r.Spec[key]
+	if !ok || v == nil {
+		return def
+	}
+	switch val := v.(type) {
+	case bool:
+		return val
+	case string:
+		b, err := strconv.ParseBool(val)
+		if err == nil {
+			return b
+		}
+	}
+	return def
+}
+
+func (r ResourceManifest) GetInt(key string, def int) int {
+	if r.Spec == nil {
+		return def
+	}
+	v, ok := r.Spec[key]
+	if !ok || v == nil {
+		return def
+	}
+	switch val := v.(type) {
+	case int:
+		return val
+	case int64:
+		return int(val)
+	case float64:
+		return int(val)
+	case string:
+		i, err := strconv.Atoi(val)
+		if err == nil {
+			return i
+		}
+	}
+	return def
+}
+
+// SpecSummary returns a compact, deterministic key=value string for CSV state logs.
+func (r ResourceManifest) SpecSummary() string {
+	if len(r.Spec) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(r.Spec))
+	for k := range r.Spec {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%v", k, r.Spec[k]))
+	}
+	return strings.Join(parts, ";")
+}
+
+var refPattern = regexp.MustCompile(`\$\{([A-Za-z0-9_]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_]+)\}`)
+
+// Dependencies spans spec string values for ${Kind.name.field} references.
+func (r ResourceManifest) Dependencies() []string {
+	seen := make(map[string]bool)
+	for _, v := range r.Spec {
+		s, ok := v.(string)
+		if !ok {
+			continue
+		}
+		for _, m := range refPattern.FindAllStringSubmatch(s, -1) {
+			if len(m) == 4 {
+				seen[m[1]+"/"+m[2]] = true
+			}
+		}
+	}
+	deps := make([]string, 0, len(seen))
+	for d := range seen {
+		deps = append(deps, d)
+	}
+	sort.Strings(deps)
+	return deps
+}
+
+// ResolveRefs replaces ${Kind.name.field} placeholders with live outputs from prior resources.
+func (r ResourceManifest) ResolveRefs(outputs map[string]map[string]string) (ResourceManifest, error) {
+	cloned := ResourceManifest{
+		Kind: r.Kind,
+		Name: r.Name,
+		Spec: make(map[string]any, len(r.Spec)),
+	}
+	for k, v := range r.Spec {
+		s, ok := v.(string)
+		if !ok {
+			cloned.Spec[k] = v
+			continue
+		}
+		var resolveErr error
+		resolved := refPattern.ReplaceAllStringFunc(s, func(match string) string {
+			m := refPattern.FindStringSubmatch(match)
+			resID := m[1] + "/" + m[2]
+			field := m[3]
+			resOut, exists := outputs[resID]
+			if !exists {
+				resolveErr = fmt.Errorf("unresolved dependency %s referenced by %s", resID, r.ID())
+				return match
+			}
+			val, hasField := resOut[field]
+			if !hasField {
+				resolveErr = fmt.Errorf("resource %s has no output field %q (referenced by %s)", resID, field, r.ID())
+				return match
+			}
+			return val
+		})
+		if resolveErr != nil {
+			return ResourceManifest{}, resolveErr
+		}
+		cloned.Spec[k] = resolved
+	}
+	return cloned, nil
+}
+
+// LoadConfig reads config.yaml from dir if it exists.
+func LoadConfig(dir string) (ProjectConfig, error) {
+	cfg := ProjectConfig{Region: "us-east-1"}
+	path := filepath.Join(dir, "config.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return cfg, nil
+		}
+		return cfg, nil
+	}
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return cfg, fmt.Errorf("parse config.yaml: %w", err)
+	}
+	if cfg.Region == "" {
+		cfg.Region = "us-east-1"
+	}
+	return cfg, nil
+}
+
+// LoadDir loads and parse all *.kd.yaml files in dir (supports multi-document --- YAML).
+func LoadDir(dir string) ([]ResourceManifest, error) {
+	matches, err := filepath.Glob(filepath.Join(dir, "*.kd.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(matches)
+
+	var resources []ResourceManifest
+	seen := make(map[string]bool)
+
+	for _, file := range matches {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		for {
+			var res ResourceManifest
+			err := dec.Decode(&res)
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return nil, fmt.Errorf("parse %s: %w", filepath.Base(file), err)
+			}
+			if res.Kind == "" && res.Name == "" {
+				continue // empty YAML document
+			}
+			if res.Kind == "" || res.Name == "" {
+				return nil, fmt.Errorf("invalid resources in %s: both kind and names are required", filepath.Base(file))
+			}
+			if seen[res.ID()] {
+				return nil, fmt.Errorf("duplicate resource %s in %s", res.ID(), filepath.Base(file))
+			}
+			seen[res.ID()] = true
+			resources = append(resources, res)
+		}
+	}
+	return resources, nil
+}
