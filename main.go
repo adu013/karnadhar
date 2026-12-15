@@ -13,9 +13,10 @@ import (
 	"github.com/adu013/karnadhar/internal/manifest"
 	"github.com/adu013/karnadhar/internal/migration"
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.1.1"
+const version = "0.2.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -73,6 +74,7 @@ func main() {
 	// Write engine & register cloud resource reconcilers
 	eng := engine.New(migrationDir)
 	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
+	eng.Register(networking.NewVPCReconciler(awsCfg))
 
 	switch cmd {
 	case "plan":
