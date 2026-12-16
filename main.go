@@ -75,6 +75,7 @@ func main() {
 	eng := engine.New(migrationDir)
 	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
 	eng.Register(networking.NewVPCReconciler(awsCfg))
+	eng.Register(networking.NewSubnetReconciler(awsCfg))
 
 	switch cmd {
 	case "plan":
