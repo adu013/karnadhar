@@ -3,6 +3,7 @@ package networking
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -38,7 +39,10 @@ func FindSubnetByName(ctx context.Context, client *ec2.Client, name string) (*ty
 }
 
 func (r *SubnetReconciler) Plan(ctx context.Context, res manifest.ResourceManifest) (engine.Diff, error) {
-	wantVPC := res.GetString("vpcName", "")
+	wantVPC := strings.TrimSpace(res.GetString("vpcId", ""))
+	if wantVPC == "" {
+		return engine.Diff{}, fmt.Errorf("Subnet %q: spec.vpcId is required", res.Name)
+	}
 	wantCIDR := res.GetString("cidrBlock", "")
 	wantAZ := res.GetString("availabilityZone", "")
 	wantPublicIP := res.GetBool("mapPublicIpOnLaunch", false)
@@ -64,6 +68,13 @@ func (r *SubnetReconciler) Plan(ctx context.Context, res manifest.ResourceManife
 		)
 	}
 
+	if !strings.HasPrefix(wantVPC, "${") && aws.ToString(live.VpcId) != wantVPC {
+		return engine.Diff{}, fmt.Errorf(
+			"Subnet %q: vpcId is immutable (%s -> %s)",
+			res.Name, aws.ToString(live.VpcId), wantVPC,
+		)
+	}
+
 	subnetID := aws.ToString(live.SubnetId)
 	gotPublicIP := aws.ToBool(live.MapPublicIpOnLaunch)
 	if gotPublicIP != wantPublicIP {
@@ -83,7 +94,10 @@ func (r *SubnetReconciler) Plan(ctx context.Context, res manifest.ResourceManife
 }
 
 func (r *SubnetReconciler) Apply(ctx context.Context, res manifest.ResourceManifest) (map[string]string, error) {
-	wantVPC := res.GetString("vpcName", "")
+	wantVPC := strings.TrimSpace(res.GetString("vpcId", ""))
+	if wantVPC == "" {
+		return nil, fmt.Errorf("Subnet %q: spec.vpcId is required", res.Name)
+	}
 	wantCIDR := res.GetString("cidrBlock", "")
 	wantAZ := res.GetString("availabilityZone", "")
 	wantPublicIP := res.GetBool("mapPublicIpOnLaunch", false)
@@ -94,19 +108,8 @@ func (r *SubnetReconciler) Apply(ctx context.Context, res manifest.ResourceManif
 	}
 
 	if live == nil {
-		if wantVPC == "" {
-			return nil, fmt.Errorf("Subnet %q: spec.vpcName is required", res.Name)
-		}
-		vpc, err := FindVPCByName(ctx, r.client, wantVPC)
-		if err != nil {
-			return nil, fmt.Errorf("lookup VPC %q: %w", wantVPC, err)
-		}
-		if vpc == nil {
-			return nil, fmt.Errorf("Subnet %q: parent %q not found", res.Name, wantVPC)
-		}
-
 		input := &ec2.CreateSubnetInput{
-			VpcId:     vpc.VpcId,
+			VpcId:     aws.String(wantVPC),
 			CidrBlock: aws.String(wantCIDR),
 			TagSpecifications: []types.TagSpecification{
 				{
@@ -124,11 +127,19 @@ func (r *SubnetReconciler) Apply(ctx context.Context, res manifest.ResourceManif
 			return nil, fmt.Errorf("create subnet %s: %w", res.Name, err)
 		}
 		live = out.Subnet
-	} else if aws.ToString(live.CidrBlock) != wantCIDR {
-		return nil, fmt.Errorf(
-			"Subnet %q: cidrBlock is immutable (%s -> %s)",
-			res.Name, aws.ToString(live.CidrBlock), wantCIDR,
-		)
+	} else {
+		if aws.ToString(live.CidrBlock) != wantCIDR {
+			return nil, fmt.Errorf(
+				"Subnet %q: cidrBlock is immutable (%s -> %s)",
+				res.Name, aws.ToString(live.CidrBlock), wantCIDR,
+			)
+		}
+		if aws.ToString(live.VpcId) != wantVPC {
+			return nil, fmt.Errorf(
+				"Subnet %q: vpcId is immutable (%s -> %s)",
+				res.Name, aws.ToString(live.VpcId), wantVPC,
+			)
+		}
 	}
 
 	if aws.ToBool(live.MapPublicIpOnLaunch) != wantPublicIP {
