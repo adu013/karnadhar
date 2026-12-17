@@ -2,9 +2,11 @@
 
 > **Declarative YAML orchestration for cloud infrastructure.**
 
-[![Release](https://shields.io)](https://github.com)
-[![Go Version](https://shields.io)](https://go.dev)
-[![License](https://shields.io)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/adu013/karnadhar)](https://github.com/adu013/karnadhar/releases)
+[![Status](https://img.shields.io/badge/Status-Active%20Development-orange)](#roadmap)
+[![Go Version](https://img.shields.io/badge/Go-1.25-%2300ADD8?logo=go)](https://go.dev/dl/)
+[![Go Reference](https://img.shields.io/badge/go.dev-reference-007d9c?style=flat-square&logo=go&logoColor=white%22)](https://go.dev/doc/#references)
+[![License](https://shields.io/badge/license-Apache%202-blue)](LICENSE)
 
 **Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, open-source Infrastructure-as-Code CLI written in Go. Declare your cloud architecture in clean YAML manifests, preview live diffs directly against your cloud provider, and keep an immutable, human-readable audit trail of every change.
 
