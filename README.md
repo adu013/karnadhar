@@ -1,22 +1,118 @@
 # Karnadhar (`kd`)
 
-> **Kubernetes-style YAML orchestration for AWS — zero HCL, zero state-file pain.**
+> **Declarative YAML orchestration for cloud infrastructure.**
 
-**Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, opinionated, open-source Infrastructure-as-Code CLI written in Go. It brings declarative Kubernetes-style YAML manifests and live API reconciliation to cloud infrastructure—with automatic S3 audit history and zero `.tfstate` files to manage.
+[![Release](https://shields.io)](https://github.com)
+[![Go Version](https://shields.io)](https://go.dev)
+[![License](https://shields.io)](LICENSE)
 
+**Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, open-source Infrastructure-as-Code CLI written in Go. Declare your cloud architecture in clean YAML manifests, preview live diffs directly against your cloud provider, and keep an immutable, human-readable audit trail of every change.
+
+## Principles
+
+* **Clean, Familiar YAML:** Describe your infrastructure in concise `.kd.yaml` files that read like clear documentation.
+* **Live Cloud Truth:** Every `plan` and `migrate` queries live cloud APIs directly, reconciling reality with your desired specification.
+* **Automatic Dependency Graph:** Reference outputs across resources (`${VPC.main.id}`, `${Subnet.public-1.id}`) and Karnadhar orders creation and reverse teardown automatically.
+* **Human-Readable Audit Ledger:** Every change is recorded in plain, timestamped CSV files (`<UTC>-update.csv`, `<UTC>-state.csv`, `applied.csv`)—easy to inspect in Git, terminal tools, or spreadsheets.
+
+## Quickstart
+
+### 1. Install
+```bash
+go install https://github.com/adu013/karnadhar
+```
+*(Or build from source: `git clone https://github.com/adu013/karnadhar.git && cd karnadhar && go install .`)*
+
+Ensure your AWS credentials are configured in your environment (`aws configure` or `AWS_PROFILE`).
+
+### 2. Initialize a Project
+```bash
+mkdir my-infra && cd my-infra
+```
+
+Configure your target environment in `config.yaml`:
+```yaml
+project: demo-app
+environment: dev
+region: ap-southeast-2
+```
+
+### 3. Declare Your Infrastructure (`stack.kd.yaml`)
+```yaml
+kind: VPC
+name: demo-app-dev-vpc
+spec:
+  cidrBlock: 10.0.0.0/16
+  enableDnsHostnames: true
+  enableDnsSupport: true
 ---
-
-## Why Karnadhar?
-
-* **Plain YAML, No HCL:** Define cloud resources in clean `.kd.yaml` manifests familiar to any Kubernetes engineer.
-* **Stateless Live Diffing:** Reconciles directly against live cloud APIs instead of maintaining brittle local state files.
-* **Zero-Config Team History & Locking:** Set `project:` in `config.yaml` and `kd` automatically bootstraps a private S3 bucket for distributed locking (`If-None-Match`) and immutable audit logs (`kd history`).
-
+kind: Subnet
+name: demo-app-dev-public-subnet-1
+spec:
+  vpcId: "\${VPC.demo-app-dev-vpc.id}"
+  cidrBlock: 10.0.1.0/24
+  availabilityZone: ap-southeast-2a
+  mapPublicIpOnLaunch: true
 ---
+kind: EC2Instance
+name: demo-app-dev-web-1
+spec:
+  imageId: ami-0b987af074c2b722b
+  instanceType: t3.micro
+  subnetId: "\${Subnet.demo-app-dev-public-subnet-1.id}"
+  userData: |
+    #!/bin/bash
+    echo "Hello from Karnadhar!" > /var/tmp/karnadhar.txt
+```
+
+### 4. Preview, Apply & Teardown
+```bash
+# Preview changes against live cloud state
+karnadhar plan
+
+# Reconcile infrastructure & record CSV audit logs
+karnadhar migrate
+
+# Inspect applied migration history
+karnadhar status
+
+# Tear down managed resources in reverse dependency order
+karnadhar destroy
+```
+
+## Supported Resources (`v0.3.0`)
+
+| Provider | Kind | Status | Key Spec Fields |
+| :--- | :--- | :--- | :--- |
+| **AWS** | `S3Bucket` | Available | `acl`, `versioning` |
+| **AWS** | `VPC` | Available | `cidrBlock`, `enableDnsHostnames`, `enableDnsSupport` |
+| **AWS** | `Subnet` | Available | `vpcId`, `cidrBlock`, `availabilityZone`, `mapPublicIpOnLaunch` |
+| **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData` |
+| **AWS** | `RDSInstance` | Next | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv` |
+| **AWS** | `InternetGateway` / `RouteTable` / `SecurityGroup` | Planned | Public VPC routing & firewall rules |
+
+## Audit & State Ledger
+
+Every `migrate` or `destroy` writes plain-text audit records inside `migrations/`:
+
+* `<UTC>-update.csv` — Exact `CREATE`, `UPDATE`, or `DELETE` actions executed, actor, and timestamp.
+* `<UTC>-state.csv` — Point-in-time snapshot of live cloud resource IDs (`vpc-...`, `subnet-...`, `i-...`).
+* `applied.csv` — Append-only history of applied migration batches.
+
+## Roadmap
+
+* [x] **v0.1 – v0.3:** Core DAG reconciliation engine, CSV audit ledger, AWS `S3Bucket`, `VPC`, `Subnet`, and `EC2Instance`
+* [ ] **v0.4:** AWS `RDSInstance`
+* [ ] **v0.5:** `InternetGateway`, and `RouteTable`
+* [ ] **v0.6:** `SecurityGroup`
+* [ ] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
+* [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
+* [ ] **v1.0:** Multi-cloud provider modules (`karnadhar-providers` for GCP, Azure, and DigitalOcean)
+
+## Contributing
+
+Contributions, bug reports, and resource provider PRs are warmly welcome. Open an issue to discuss new cloud resources or explore `internal/provider/aws/` to see how reconcilers are structured.
 
 ## License & Open-Source Guarantee
 
-**100% Apache 2.0** — Free and open-source forever.  
-Karnadhar will never adopt BSL, SSPL, or proprietary source-available licenses, and requires no CLA from contributors.
-
-
+**100% Apache 2.0** — Free and open-source forever, with no CLA required from contributors.
