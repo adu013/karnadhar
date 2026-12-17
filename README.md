@@ -21,7 +21,7 @@
 
 ### 1. Install
 ```bash
-go install https://github.com/adu013/karnadhar
+go install github.com/adu013/karnadhar@latest
 ```
 *(Or build from source: `git clone https://github.com/adu013/karnadhar.git && cd karnadhar && go install .`)*
 
