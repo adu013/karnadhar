@@ -90,7 +90,7 @@ karnadhar destroy
 | **AWS** | `VPC` | Available | `cidrBlock`, `enableDnsHostnames`, `enableDnsSupport` |
 | **AWS** | `Subnet` | Available | `vpcId`, `cidrBlock`, `availabilityZone`, `mapPublicIpOnLaunch` |
 | **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData` |
-| **AWS** | `RDSInstance` | Next | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv` |
+| **AWS** | `RDSInstance` | Available | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv`, `masterPasswordEnv` |
 | **AWS** | `InternetGateway` / `RouteTable` / `SecurityGroup` | Planned | Public VPC routing & firewall rules |
 
 ## Audit & State Ledger
@@ -103,9 +103,11 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 
 ## Roadmap
 
-* [x] **v0.1 – v0.3:** Core DAG reconciliation engine, CSV audit ledger, AWS `S3Bucket`, `VPC`, `Subnet`, and `EC2Instance`
-* [ ] **v0.4:** AWS `RDSInstance`
-* [ ] **v0.5:** `InternetGateway`, and `RouteTable`
+* [x] **v0.1:** Core DAG reconciliation engine, CSV audit ledger, AWS `S3Bucket`
+* [x] **v0.2:** `VPC` and `Subnet`
+* [x] **v0.3:** `EC2Instance`
+* [x] **v0.4:** `RDSInstance`
+* [ ] **v0.5:** `InternetGateway` and `RouteTable`
 * [ ] **v0.6:** `SecurityGroup`
 * [ ] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
 * [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
