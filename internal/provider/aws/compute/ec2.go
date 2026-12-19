@@ -164,6 +164,13 @@ func (r *EC2Reconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 			encoded := base64.StdEncoding.EncodeToString([]byte(wantUserData))
 			input.UserData = aws.String(encoded)
 		}
+		if csv := strings.TrimSpace(res.GetString("securityGroupIdsCsv", "")); csv != "" {
+			for _, part := range strings.Split(csv, ",") {
+				if sgID := strings.TrimSpace(part); sgID != "" {
+					input.SecurityGroupIds = append(input.SecurityGroupIds, sgID)
+				}
+			}
+		}
 
 		out, err := r.client.RunInstances(ctx, input)
 		if err != nil {
