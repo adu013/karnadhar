@@ -18,7 +18,7 @@ import (
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -78,6 +78,8 @@ func main() {
 	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
 	eng.Register(networking.NewVPCReconciler(awsCfg))
 	eng.Register(networking.NewSubnetReconciler(awsCfg))
+	eng.Register(networking.NewInternetGatewayReconciler(awsCfg))
+	eng.Register(networking.NewRouteTableReconciler(awsCfg))
 	eng.Register(compute.NewEC2Reconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
 
