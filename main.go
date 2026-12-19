@@ -18,7 +18,7 @@ import (
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -80,6 +80,7 @@ func main() {
 	eng.Register(networking.NewSubnetReconciler(awsCfg))
 	eng.Register(networking.NewInternetGatewayReconciler(awsCfg))
 	eng.Register(networking.NewRouteTableReconciler(awsCfg))
+	eng.Register(networking.NewSecurityGroupReconciler(awsCfg))
 	eng.Register(compute.NewEC2Reconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
 
