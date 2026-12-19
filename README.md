@@ -91,7 +91,9 @@ karnadhar destroy
 | **AWS** | `Subnet` | Available | `vpcId`, `cidrBlock`, `availabilityZone`, `mapPublicIpOnLaunch` |
 | **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData` |
 | **AWS** | `RDSInstance` | Available | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv`, `masterPasswordEnv` |
-| **AWS** | `InternetGateway` / `RouteTable` / `SecurityGroup` | Planned | Public VPC routing & firewall rules |
+| **AWS** | `InternetGateway` | Available | `vpcId` |
+| **AWS** | `RouteTable` | Available | `vpcId`, `destinationCidrBlock`, `gatewayId`, `subnetIdsCsv` |
+| **AWS** | `SecurityGroup` | Next | `vpcId`, `description`, `ingress` |
 
 ## Audit & State Ledger
 
@@ -107,7 +109,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.2:** `VPC` and `Subnet`
 * [x] **v0.3:** `EC2Instance`
 * [x] **v0.4:** `RDSInstance`
-* [ ] **v0.5:** `InternetGateway` and `RouteTable`
+* [x] **v0.5:** `InternetGateway` and `RouteTable`
 * [ ] **v0.6:** `SecurityGroup`
 * [ ] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
 * [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
