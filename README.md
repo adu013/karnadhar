@@ -89,11 +89,11 @@ karnadhar destroy
 | **AWS** | `S3Bucket` | Available | `acl`, `versioning` |
 | **AWS** | `VPC` | Available | `cidrBlock`, `enableDnsHostnames`, `enableDnsSupport` |
 | **AWS** | `Subnet` | Available | `vpcId`, `cidrBlock`, `availabilityZone`, `mapPublicIpOnLaunch` |
-| **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData` |
+| **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData`, `securityGroupIdsCsv` |
 | **AWS** | `RDSInstance` | Available | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv`, `masterPasswordEnv` |
 | **AWS** | `InternetGateway` | Available | `vpcId` |
 | **AWS** | `RouteTable` | Available | `vpcId`, `destinationCidrBlock`, `gatewayId`, `subnetIdsCsv` |
-| **AWS** | `SecurityGroup` | Next | `vpcId`, `description`, `ingress` |
+| **AWS** | `SecurityGroup` | Available | `vpcId`, `description`, `ingress`, `ingressRules` |
 
 ## Audit & State Ledger
 
@@ -110,7 +110,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.3:** `EC2Instance`
 * [x] **v0.4:** `RDSInstance`
 * [x] **v0.5:** `InternetGateway` and `RouteTable`
-* [ ] **v0.6:** `SecurityGroup`
+* [x] **v0.6:** `SecurityGroup`
 * [ ] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
 * [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
 * [ ] **v1.0:** Multi-cloud provider modules (`karnadhar-providers` for GCP, Azure, and DigitalOcean)
