@@ -82,6 +82,19 @@ karnadhar status
 karnadhar destroy
 ```
 
+### Extra
+```bash
+# Import live cloud resources into YAML and the state ledger
+karnadhar adopt VPC <VPC Name> <VPC ID> --out network.kd.yaml
+
+# Force-release a stale state lock
+karnadhar unlock
+
+# Run any command against local disk instead of S3
+karnadhar status --local
+```
+
+
 ## Supported Resources (`v0.7.0`)
 
 | Provider | Kind | Status | Key Spec Fields |
@@ -112,7 +125,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.5:** `InternetGateway` and `RouteTable`
 * [x] **v0.6:** `SecurityGroup`
 * [x] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
-* [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
+* [x] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
 * [ ] **v1.0:** Multi-cloud provider modules (`karnadhar-providers` for GCP, Azure, and DigitalOcean)
 
 ## Contributing
