@@ -17,8 +17,11 @@ import (
 
 // ProjectConfig holds optinal settings from config.yaml
 type ProjectConfig struct {
-	Project string `yaml:"project"`
-	Region  string `yaml:"region"`
+	Project     string `yaml:"project"`
+	Environment string `yaml:"environment"`
+	Region      string `yaml:"region"`
+	Backend     string `yaml:"backend"`
+	StateBucket string `yaml:"stateBucket"`
 }
 
 // ResourceManifest represents a single resource block inside a .kd.yaml file.
@@ -169,20 +172,34 @@ func (r ResourceManifest) ResolveRefs(outputs map[string]map[string]string) (Res
 
 // LoadConfig reads config.yaml from dir if it exists.
 func LoadConfig(dir string) (ProjectConfig, error) {
-	cfg := ProjectConfig{Region: "us-east-1"}
+	cfg := ProjectConfig{
+		Project:     filepath.Base(dir),
+		Environment: "default",
+		Region:      "us-east-1",
+		Backend:     "s3",
+	}
 	path := filepath.Join(dir, "config.yaml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return cfg, nil
 		}
-		return cfg, nil
+		return cfg, fmt.Errorf("read config.yaml: %w", err)
 	}
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("parse config.yaml: %w", err)
 	}
+	if cfg.Project == "" {
+		cfg.Project = filepath.Base(dir)
+	}
+	if cfg.Environment == "" {
+		cfg.Environment = "default"
+	}
 	if cfg.Region == "" {
 		cfg.Region = "us-east-1"
+	}
+	if cfg.Backend == "" {
+		cfg.Backend = "s3"
 	}
 	return cfg, nil
 }

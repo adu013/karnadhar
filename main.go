@@ -18,7 +18,7 @@ import (
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.6.0"
+const version = "0.7.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -37,25 +37,57 @@ func main() {
 		return
 	}
 
+	localMode := false
+	for _, arg := range os.Args[2:] {
+		if arg == "--local" {
+			localMode = true
+		}
+	}
+
 	workDir, err := os.Getwd()
 	if err != nil {
 		fatal("failed to get working directory")
 	}
 
-	migrationDir := filepath.Join(workDir, "migrations")
-
-	// `kd status` works offline without calling the AWS APIs
-	if cmd == "status" {
-		runStatus(migrationDir)
-		return
-	}
-
 	ctx := context.Background()
 
-	// Load optional config.yaml (defaults to region: us-east-1)
+	// Load optinal config.yaml (defaults to region: us-east-1, backend : s3)
 	projCfg, err := manifest.LoadConfig(workDir)
 	if err != nil {
 		fatal("%v", err)
+	}
+	if projCfg.Backend == "local" {
+		localMode = true
+	}
+
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(projCfg.Region))
+	if err != nil && !localMode {
+		fatal("failed to load aws config: %v", err)
+	}
+
+	var store migration.Store
+	if localMode {
+		store = migration.NewLocalStore(filepath.Join(workDir, "migrations"))
+	} else {
+		store, err = migration.NewZeroConfigS3Store(ctx, awsCfg, projCfg.Project, projCfg.Environment, projCfg.StateBucket)
+		if err != nil {
+			fatal("%v", err)
+		}
+	}
+
+	// `karnadhar status` works offline without calling the AWS APIs
+	if cmd == "status" {
+		runStatus(ctx, store)
+		return
+	}
+
+	if cmd == "unlock" {
+		mgr := migration.NewManager(store)
+		if err := mgr.Unlock(ctx); err != nil {
+			fatal("failed to release lock: %v", err)
+		}
+		fmt.Printf("Lock released at %s\n", store.Location())
+		return
 	}
 
 	// Load all *.kd.yaml manifest in the user's current working directory
@@ -67,14 +99,8 @@ func main() {
 		fatal("no *.kd.yaml files found in %s", workDir)
 	}
 
-	// Initialize AWS SDK v2 using standard credentials (~/.aws or env vars)
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(projCfg.Region))
-	if err != nil {
-		fatal("failed to load aws config: %v", err)
-	}
-
 	// Write engine & register cloud resource reconcilers
-	eng := engine.New(migrationDir)
+	eng := engine.New(store)
 	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
 	eng.Register(networking.NewVPCReconciler(awsCfg))
 	eng.Register(networking.NewSubnetReconciler(awsCfg))
@@ -135,13 +161,14 @@ func runMigrate(ctx context.Context, eng *engine.Engine, resources []manifest.Re
 		return
 	}
 
+	loc := eng.BackendLocation()
 	for _, u := range updates {
 		fmt.Printf("  [%s] %s/%s -> %s\n", u.Action, u.Kind, u.Name, u.CloudID)
 	}
 	fmt.Printf("\nMigration %s applied!\n", prefix)
-	fmt.Printf("  - migrations/ %s-update.csv\n", prefix)
-	fmt.Printf("  - migrations/ %s-state.csv\n", prefix)
-	fmt.Printf("  - migrations/ applied.csv\n")
+	fmt.Printf("  - %s%s-update.csv\n", loc, prefix)
+	fmt.Printf("  - %s%s-state.csv\n", loc, prefix)
+	fmt.Printf("  - %sapplied.csv\n", loc)
 }
 
 func runDestroy(ctx context.Context, eng *engine.Engine, resources []manifest.ResourceManifest) {
@@ -160,9 +187,9 @@ func runDestroy(ctx context.Context, eng *engine.Engine, resources []manifest.Re
 	fmt.Printf("\nDestroy migration %s recorded in migrations/.\n", prefix)
 }
 
-func runStatus(migrationDir string) {
-	mgr := migration.NewManager(migrationDir)
-	records, err := mgr.ListApplied()
+func runStatus(ctx context.Context, store migration.Store) {
+	mgr := migration.NewManager(store)
+	records, err := mgr.ListApplied(ctx)
 	if err != nil {
 		fatal("failed to read applied migrations: %v", err)
 	}

@@ -43,11 +43,15 @@ type Engine struct {
 	migrations  *migration.Manager
 }
 
-func New(migrationDir string) *Engine {
+func New(store migration.Store) *Engine {
 	return &Engine{
 		reconcilers: make(map[string]Reconciler),
-		migrations:  migration.NewManager(migrationDir),
+		migrations:  migration.NewManager(store),
 	}
+}
+
+func (e *Engine) BackendLocation() string {
+	return e.migrations.Location()
 }
 
 func (e *Engine) Register(r Reconciler) {
@@ -141,12 +145,19 @@ func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManif
 		return "", nil, err
 	}
 
-	stateMap, err := e.migrations.LatestState()
+	actor := currentActor()
+	if err := e.migrations.Lock(ctx, actor, "migrate"); err != nil {
+		return "", nil, err
+	}
+	defer func() {
+		_ = e.migrations.Unlock(context.Background())
+	}()
+
+	stateMap, err := e.migrations.LatestState(ctx)
 	if err != nil {
 		return "", nil, err
 	}
 
-	actor := currentActor()
 	outputs := make(map[string]map[string]string)
 	var updates []migration.UpdateRecord
 
@@ -205,11 +216,11 @@ func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManif
 		states = append(states, s)
 	}
 
-	prefix, err := e.migrations.WriteMigration(updates, states)
+	prefix, err := e.migrations.WriteMigration(ctx, updates, states)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := e.migrations.RecordApplied(prefix, actor); err != nil {
+	if err := e.migrations.RecordApplied(ctx, prefix, actor); err != nil {
 		return "", nil, err
 	}
 	return prefix, updates, nil
@@ -222,12 +233,19 @@ func (e *Engine) Destroy(ctx context.Context, resources []manifest.ResourceManif
 		return "", nil, err
 	}
 
-	stateMap, err := e.migrations.LatestState()
+	actor := currentActor()
+	if err := e.migrations.Lock(ctx, actor, "destroy"); err != nil {
+		return "", nil, err
+	}
+	defer func() {
+		_ = e.migrations.Unlock(context.Background())
+	}()
+
+	stateMap, err := e.migrations.LatestState(ctx)
 	if err != nil {
 		return "", nil, err
 	}
 
-	actor := currentActor()
 	var updates []migration.UpdateRecord
 
 	// Reverse order so dependents (e.g., Subnet) are destroyed before parents (e.g., VPC)
@@ -267,16 +285,16 @@ func (e *Engine) Destroy(ctx context.Context, resources []manifest.ResourceManif
 		states = append(states, s)
 	}
 
-	prefix, err := e.migrations.WriteMigration(updates, states)
+	prefix, err := e.migrations.WriteMigration(ctx, updates, states)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := e.migrations.RecordApplied(prefix, actor); err != nil {
+	if err := e.migrations.RecordApplied(ctx, prefix, actor); err != nil {
 		return "", nil, err
 	}
 	return prefix, updates, nil
-
 }
+
 func currentActor() string {
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		return u.Username

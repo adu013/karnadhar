@@ -1,14 +1,15 @@
 package migration
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -39,76 +40,83 @@ type AppliedRecord struct {
 }
 
 type Manager struct {
-	Dir string // e.g., "migrations"
+	store Store
 }
 
-func NewManager(dir string) *Manager {
-	return &Manager{Dir: dir}
+func NewManager(store Store) *Manager {
+	return &Manager{store: store}
+}
+
+func (m *Manager) Location() string {
+	return m.store.Location()
+}
+
+func (m *Manager) Lock(ctx context.Context, actor, operation string) error {
+	host, _ := os.Hostname()
+	return m.store.AcquireLock(ctx, LockInfo{
+		Actor:      actor,
+		Hostname:   host,
+		PID:        os.Getpid(),
+		Operation:  operation,
+		AcquiredAt: time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (m *Manager) Unlock(ctx context.Context) error {
+	return m.store.ReleaseLock(ctx)
 }
 
 // Nextprefix generates a sortable UTC timestamp prefix (YYYYMMDDHHMMSS).
-func (m *Manager) NextPrefix() (string, error) {
-	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
-		return "", err
-	}
-	return time.Now().UTC().Format("20060102150405"), nil
+func (m *Manager) NextPrefix() string {
+	return time.Now().UTC().Format("20060102150405")
 }
 
 // WriteMigration writes <YYYYMMDDHHMMSS>-update.csv and <YYYYMMDDHHMMSS>-state.csv
-func (m *Manager) WriteMigration(updates []UpdateRecord, states []StateRecord) (string, error) {
+func (m *Manager) WriteMigration(ctx context.Context, updates []UpdateRecord, states []StateRecord) (string, error) {
 	if len(updates) == 0 {
 		return "", nil // Skip writing empty migrations on no-ops runs
 	}
 
-	prefix, err := m.NextPrefix()
+	prefix := m.NextPrefix()
+
+	updateBytes, err := marshalUpdateCSV(updates)
 	if err != nil {
 		return "", err
 	}
 
-	updatePath := filepath.Join(m.Dir, fmt.Sprintf("%s-update.csv", prefix))
-	statePath := filepath.Join(m.Dir, fmt.Sprintf("%s-state.csv", prefix))
-
-	if err := writeUpdateCSV(updatePath, updates); err != nil {
+	stateBytes, err := marshalStateCSV(states)
+	if err != nil {
 		return "", err
 	}
 
-	if err := writeStateCSV(statePath, states); err != nil {
+	if err := m.store.WriteFile(ctx, fmt.Sprintf("%s-update.csv", prefix), updateBytes); err != nil {
+		return "", err
+	}
+	if err := m.store.WriteFile(ctx, fmt.Sprintf("%s-state.csv", prefix), stateBytes); err != nil {
 		return "", err
 	}
 	return prefix, nil
 }
 
-// LatestState loads the most recent *-state.csv so unchanged resources carry forward
-func (m *Manager) LatestState() (map[string]StateRecord, error) {
+// LatestState loads the most recent *-state.csv so unchanged resources carry forward.
+func (m *Manager) LatestState(ctx context.Context) (map[string]StateRecord, error) {
 	result := make(map[string]StateRecord)
-	entries, err := os.ReadDir(m.Dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return result, nil
-		}
-		return nil, err
-	}
 
-	var stateFiles []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), "-state.csv") {
-			stateFiles = append(stateFiles, e.Name())
-		}
+	stateFiles, err := m.store.ListFiles(ctx, "-state.csv")
+	if err != nil {
+		return nil, err
 	}
 	if len(stateFiles) == 0 {
 		return result, nil
 	}
 
-	sort.Strings(stateFiles)
-	latestPath := filepath.Join(m.Dir, stateFiles[len(stateFiles)-1])
-
-	f, err := os.Open(latestPath)
+	latestName := stateFiles[len(stateFiles)-1]
+	raw, err := m.store.ReadFile(ctx, latestName)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 
-	rows, err := csv.NewReader(f).ReadAll()
+	rows, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
 	if err != nil {
 		return nil, err
 	}
@@ -131,58 +139,69 @@ func (m *Manager) LatestState() (map[string]StateRecord, error) {
 }
 
 // RecordApplied appends a new applied migration row to migrations/applied.csv
-func (m *Manager) RecordApplied(prefix, actor string) error {
-	updatePath := filepath.Join(m.Dir, fmt.Sprintf("%s-update.csv", prefix))
-	rawBytes, err := os.ReadFile(updatePath)
+func (m *Manager) RecordApplied(ctx context.Context, prefix, actor string) error {
+	updateName := fmt.Sprintf("%s-update.csv", prefix)
+	rawUpdate, err := m.store.ReadFile(ctx, updateName)
 	if err != nil {
 		return err
 	}
-	sum := sha256.Sum256(rawBytes)
+
+	sum := sha256.Sum256(rawUpdate)
 	checksum := "sha256" + hex.EncodeToString(sum[:])
 
-	appliedPath := filepath.Join(m.Dir, "applied.csv")
+	existing, err := m.store.ReadFile(ctx, "applied.csv")
 	needsHeader := false
-	if _, err := os.Stat(appliedPath); os.IsNotExist(err) {
-		needsHeader = true
-	}
-
-	f, err := os.OpenFile(appliedPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
-		return err
+		if errors.Is(err, os.ErrNotExist) {
+			needsHeader = true
+			existing = nil
+		} else {
+			return err
+		}
 	}
-	defer f.Close()
 
-	w := csv.NewWriter(f)
-	defer w.Flush()
+	var buf bytes.Buffer
+	if len(existing) > 0 {
+		buf.Write(existing)
+		if existing[len(existing)-1] != '\n' {
+			buf.WriteByte('\n')
+		}
+	}
 
+	w := csv.NewWriter(&buf)
 	if needsHeader {
 		if err := w.Write([]string{"version", "applied_at", "applied_by", "checksum", "status"}); err != nil {
 			return err
 		}
 	}
-
-	return w.Write([]string{
+	if err := w.Write([]string{
 		prefix,
 		time.Now().UTC().Format(time.RFC3339),
 		actor,
 		checksum,
 		"APPLIED",
-	})
+	}); err != nil {
+		return err
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return err
+	}
+
+	return m.store.WriteFile(ctx, "applied.csv", buf.Bytes())
 }
 
 // ListApplied reads migrations/applied.csv and returns all applied migration records
-func (m *Manager) ListApplied() ([]AppliedRecord, error) {
-	appliedPath := filepath.Join(m.Dir, "applied.csv")
-	f, err := os.Open(appliedPath)
+func (m *Manager) ListApplied(ctx context.Context) ([]AppliedRecord, error) {
+	raw, err := m.store.ReadFile(ctx, "applied.csv")
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	defer f.Close()
 
-	rows, err := csv.NewReader(f).ReadAll()
+	rows, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
 	if err != nil {
 		return nil, err
 	}
@@ -203,39 +222,26 @@ func (m *Manager) ListApplied() ([]AppliedRecord, error) {
 	return out, nil
 }
 
-func writeUpdateCSV(path string, records []UpdateRecord) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	w := csv.NewWriter(f)
-	defer w.Flush()
-
+func marshalUpdateCSV(records []UpdateRecord) ([]byte, error) {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
 	if err := w.Write([]string{"timestamp", "actor", "action", "kind", "name", "cloud_id", "details"}); err != nil {
-		return err
+		return nil, err
 	}
 	for _, r := range records {
 		ts := r.Timestamp
 		if ts == "" {
 			ts = time.Now().UTC().Format(time.RFC3339)
 		}
-
 		if err := w.Write([]string{ts, r.Actor, r.Action, r.Kind, r.Name, r.CloudID, r.Details}); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return w.Error()
+	w.Flush()
+	return buf.Bytes(), w.Error()
 }
 
-func writeStateCSV(path string, records []StateRecord) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
+func marshalStateCSV(records []StateRecord) ([]byte, error) {
 	sort.Slice(records, func(i, j int) bool {
 		if records[i].Kind == records[j].Kind {
 			return records[i].Name < records[j].Name
@@ -243,16 +249,16 @@ func writeStateCSV(path string, records []StateRecord) error {
 		return records[i].Kind < records[j].Kind
 	})
 
-	w := csv.NewWriter(f)
-	defer w.Flush()
-
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
 	if err := w.Write([]string{"kind", "name", "cloud_id", "spec_summary", "updated_at"}); err != nil {
-		return err
+		return nil, err
 	}
 	for _, r := range records {
 		if err := w.Write([]string{r.Kind, r.Name, r.CloudID, r.SpecSummary, r.UpdatedAt}); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return w.Error()
+	w.Flush()
+	return buf.Bytes(), w.Error()
 }
