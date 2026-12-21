@@ -245,3 +245,27 @@ func LoadDir(dir string) ([]ResourceManifest, error) {
 	}
 	return resources, nil
 }
+
+// AppendManifest serializes a ResourceManifest to YAML and appends it to filePath
+// (inserting a --- document seperator if the file is non-empty)
+func AppendManifest(filePath string, res ResourceManifest) error {
+	out, err := yaml.Marshal(res)
+	if err != nil {
+		return fmt.Errorf("marshal manifest %s: %w", res.ID(), err)
+	}
+
+	existing, err := os.ReadFile(filePath)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("read %s: %w", filePath, err)
+	}
+
+	var buf bytes.Buffer
+	trimmed := bytes.TrimSpace(existing)
+	if len(trimmed) > 0 {
+		buf.Write(trimmed)
+		buf.WriteString("\n---\n")
+	}
+	buf.Write(out)
+
+	return os.WriteFile(filePath, buf.Bytes(), 0o644)
+}

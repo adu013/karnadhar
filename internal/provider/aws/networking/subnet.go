@@ -169,3 +169,48 @@ func (r *SubnetReconciler) Destroy(ctx context.Context, res manifest.ResourceMan
 	})
 	return err
 }
+
+func (r *SubnetReconciler) Adopt(ctx context.Context, name, cloudID string) (manifest.ResourceManifest, map[string]string, error) {
+	out, err := r.client.DescribeSubnets(ctx, &ec2.DescribeSubnetsInput{
+		SubnetIds: []string{cloudID},
+	})
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("describe subnet %s: %w", cloudID, err)
+	}
+	if len(out.Subnets) == 0 {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("subnet %q not found", cloudID)
+	}
+	live := out.Subnets[0]
+
+	if _, err := r.client.CreateTags(ctx, &ec2.CreateTagsInput{
+		Resources: []string{cloudID},
+		Tags:      awsprovider.KarnadharTags(name),
+	}); err != nil {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("tag adopted subnet %s: %w", cloudID, err)
+	}
+
+	vpcRef := aws.ToString(live.VpcId)
+	if vpcOut, err := r.client.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{VpcIds: []string{vpcRef}}); err == nil && len(vpcOut.Vpcs) > 0 {
+		for _, t := range vpcOut.Vpcs[0].Tags {
+			if aws.ToString(t.Key) == "karnadhar.dev/name" && aws.ToString(t.Value) != "" {
+				vpcRef = fmt.Sprintf("${VPC.%s.id}", aws.ToString(t.Value))
+				break
+			}
+		}
+	}
+
+	res := manifest.ResourceManifest{
+		Kind: "Subnet",
+		Name: name,
+		Spec: map[string]any{
+			"vpcId":               vpcRef,
+			"cidrBlock":           aws.ToString(live.CidrBlock),
+			"availabilityZone":    aws.ToString(live.AvailabilityZone),
+			"mapPublicIpOnLaunch": aws.ToBool(live.MapPublicIpOnLaunch),
+		},
+	}
+	return res, map[string]string{
+		"id":   cloudID,
+		"cidr": aws.ToString(live.CidrBlock),
+	}, nil
+}

@@ -189,3 +189,59 @@ func (r *S3BuckerReconciler) Destroy(ctx context.Context, res manifest.ResourceM
 	})
 	return err
 }
+
+func (r *S3BuckerReconciler) Adopt(ctx context.Context, name, cloudID string) (manifest.ResourceManifest, map[string]string, error) {
+	bucketName := cloudID
+	if bucketName == "" {
+		bucketName = name
+	}
+
+	exists, err := r.bucketExists(ctx, bucketName)
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, err
+	}
+	if !exists {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("s3 bucket %q not found in AWS", bucketName)
+	}
+
+	versioning, err := r.isVersioningEnabled(ctx, bucketName)
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, err
+	}
+
+	public := false
+	pab, err := r.client.GetPublicAccessBlock(ctx, &s3.GetPublicAccessBlockInput{
+		Bucket: aws.String(bucketName),
+	})
+	if err != nil || pab.PublicAccessBlockConfiguration == nil ||
+		!aws.ToBool(pab.PublicAccessBlockConfiguration.BlockPublicAcls) {
+		public = true
+	}
+
+	// Tag bucket so Karnadhar recognizes ownership
+	_, err = r.client.PutBucketTagging(ctx, &s3.PutBucketTaggingInput{
+		Bucket: aws.String(bucketName),
+		Tagging: &types.Tagging{
+			TagSet: []types.Tag{
+				{Key: aws.String("karnadhar.dev/managed-by"), Value: aws.String("karnadhar")},
+				{Key: aws.String("karnadhar.dev/name"), Value: aws.String(bucketName)},
+			},
+		},
+	})
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("tag adopted bucket %s: %w", bucketName, err)
+	}
+
+	res := manifest.ResourceManifest{
+		Kind: "S3Bucket",
+		Name: bucketName,
+		Spec: map[string]any{
+			"versioning": versioning,
+			"public":     public,
+		},
+	}
+	return res, map[string]string{
+		"id":  bucketName,
+		"arn": fmt.Sprintf("arn:aws:s3:::%s", bucketName),
+	}, nil
+}

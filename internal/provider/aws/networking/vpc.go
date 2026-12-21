@@ -169,3 +169,48 @@ func (r *VPCReconciler) Destroy(ctx context.Context, res manifest.ResourceManife
 	})
 	return err
 }
+
+func (r *VPCReconciler) Adopt(ctx context.Context, name, cloudID string) (manifest.ResourceManifest, map[string]string, error) {
+	out, err := r.client.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{
+		VpcIds: []string{cloudID},
+	})
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("descrive vpc &s: %w", cloudID, err)
+	}
+	if len(out.Vpcs) == 0 {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("vpc %q not found", cloudID)
+	}
+	live := out.Vpcs[0]
+
+	dnsHostnames, err := r.isDNSAttrEnabled(ctx, cloudID, types.VpcAttributeNameEnableDnsHostnames)
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, err
+	}
+
+	dnsSupport, err := r.isDNSAttrEnabled(ctx, cloudID, types.VpcAttributeNameEnableDnsSupport)
+	if err != nil {
+		return manifest.ResourceManifest{}, nil, err
+	}
+
+	if _, err := r.client.CreateTags(ctx, &ec2.CreateTagsInput{
+		Resources: []string{cloudID},
+		Tags:      awsprovider.KarnadharTags(name),
+	}); err != nil {
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("tag adopted vpc %s: %w", cloudID, err)
+	}
+
+	res := manifest.ResourceManifest{
+		Kind: "VPC",
+		Name: name,
+		Spec: map[string]any{
+			"cidrBlock":          aws.ToString(live.CidrBlock),
+			"enableDnsHostnames": dnsHostnames,
+			"enableDnsSupport":   dnsSupport,
+		},
+	}
+
+	return res, map[string]string{
+		"id":   cloudID,
+		"cidr": aws.ToString(live.CidrBlock),
+	}, nil
+}

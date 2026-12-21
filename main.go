@@ -18,7 +18,7 @@ import (
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.7.0"
+const version = "0.8.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -95,7 +95,7 @@ func main() {
 	if err != nil {
 		fatal("%v", err)
 	}
-	if len(resources) == 0 {
+	if len(resources) == 0 && cmd != "adopt" {
 		fatal("no *.kd.yaml files found in %s", workDir)
 	}
 
@@ -111,6 +111,8 @@ func main() {
 	eng.Register(database.NewRDSReconciler(awsCfg))
 
 	switch cmd {
+	case "adopt":
+		runAdopt(ctx, eng, workDir, resources)
 	case "plan":
 		runPlan(ctx, eng, resources)
 	case "migrate":
@@ -127,7 +129,7 @@ func main() {
 func runPlan(ctx context.Context, eng *engine.Engine, resources []manifest.ResourceManifest) {
 	items, err := eng.Plan(ctx, resources)
 	if err != nil {
-		fatal("plan failed: :v", err)
+		fatal("plan failed: v", err)
 	}
 
 	changes := 0
@@ -184,7 +186,7 @@ func runDestroy(ctx context.Context, eng *engine.Engine, resources []manifest.Re
 	for _, u := range updates {
 		fmt.Printf("  [%s] %s/%s (%s)\n", u.Action, u.Kind, u.Name, u.CloudID)
 	}
-	fmt.Printf("\nDestroy migration %s recorded in migrations/.\n", prefix)
+	fmt.Printf("\nDestroy migration %s recorded in %s.\n", prefix, eng.BackendLocation())
 }
 
 func runStatus(ctx context.Context, store migration.Store) {
@@ -206,18 +208,60 @@ func runStatus(ctx context.Context, store migration.Store) {
 	w.Flush()
 }
 
+func runAdopt(ctx context.Context, eng *engine.Engine, workDir string, existing []manifest.ResourceManifest) {
+	// Parse positional args: karnadhar adopt <Kind> <name> <cloud-id> [--out file.kd.yaml]
+	var positional []string
+	outFile := "adopted.kd.yaml"
+
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--local":
+			continue
+		case "--out", "-o":
+			if i+1 >= len(args) {
+				fatal("--out requires a filename")
+			}
+			outFile = args[i+1]
+			i++
+		default:
+			positional = append(positional, args[i])
+		}
+	}
+
+	if len(positional) < 3 {
+		fatal("usage: karnadhar adopt <Kind> <name> <cloud-id> [--out adopted.kd.yaml]")
+	}
+
+	kind, name, cloudID := positional[0], positional[1], positional[2]
+	outPath := outFile
+	if !filepath.IsAbs(outPath) {
+		outPath = filepath.Join(workDir, outFile)
+	}
+
+	prefix, res, err := eng.Adopt(ctx, kind, name, cloudID, outPath, existing)
+	if err != nil {
+		fatal("adopt failed: %v", err)
+	}
+
+	fmt.Printf("Adopted %s/%s (%s)!\n", res.Kind, res.Name, cloudID)
+	fmt.Printf(" - Manifest written to %s\n", outFile)
+	fmt.Printf(" - Audit migration %s recorded in %s\n", prefix, eng.BackendLocation())
+}
+
 func printUsage() {
 	fmt.Println(`Karnadhar (kd) - Opinionated YAML Iac with ORM-style CSV migration.
 
 Usage:
-  kd <command>
+  karnadhar <command>
 
 Commands:
+  adopt    Import an existing AWS resource into *.kd.yaml and state ledger
   plan     Preview Infrastructure changes against live AWS
   migrate  Apply changes and record timestamped CSV migrations
   status   Show applied migration history from migrations/applied.csv
   destroy  Tear down resources defined in *.kd.yaml
-  version  Print kd version`)
+  version  Print karnadhar version`)
 }
 
 func fatal(format string, args ...any) {

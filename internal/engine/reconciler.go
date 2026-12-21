@@ -17,6 +17,7 @@ const (
 	ActionUpdate  Action = "UPDATE"
 	ActionReplace Action = "REPLACE"
 	ActionDelete  Action = "DELETE"
+	ActionAdopt   Action = "ADOPT"
 	ActionNoop    Action = "NOOP"
 )
 
@@ -31,6 +32,11 @@ type Reconciler interface {
 	Plan(ctx context.Context, res manifest.ResourceManifest) (Diff, error)
 	Apply(ctx context.Context, res manifest.ResourceManifest) (map[string]string, error)
 	Destroy(ctx context.Context, res manifest.ResourceManifest) error
+}
+
+// Adopter is optionally implemented by providers that can import existing live cloud resources.
+type Adopter interface {
+	Adopt(ctx context.Context, name, cloudID string) (manifest.ResourceManifest, map[string]string, error)
 }
 
 type PlanItem struct {
@@ -293,6 +299,89 @@ func (e *Engine) Destroy(ctx context.Context, resources []manifest.ResourceManif
 		return "", nil, err
 	}
 	return prefix, updates, nil
+}
+
+// Adopt inspects an existing live cloud resource, tags it for Karnadhar management,
+// appends its declarative YAML to outFile, and records an ADOPT entry in the state ledger.
+func (e *Engine) Adopt(ctx context.Context, kind, name, cloudID, outFile string, existing []manifest.ResourceManifest) (string, manifest.ResourceManifest, error) {
+	rec, ok := e.reconcilers[kind]
+	if !ok {
+		return "", manifest.ResourceManifest{}, fmt.Errorf("unsupported resource kind %q", kind)
+	}
+
+	adopter, ok := rec.(Adopter)
+	if !ok {
+		return "", manifest.ResourceManifest{}, fmt.Errorf("resources kind %q does not support adopt yet (supported: S3Bucket, VPC, Subnet)", kind)
+	}
+
+	targetID := kind + "/" + name
+	for _, r := range existing {
+		if r.ID() == targetID {
+			return "", manifest.ResourceManifest{}, fmt.Errorf("resource %s already exists in local *.kd.yaml manifest", targetID)
+		}
+	}
+
+	actor := currentActor()
+	if err := e.migrations.Lock(ctx, actor, "adopt"); err != nil {
+		return "", manifest.ResourceManifest{}, err
+	}
+	defer func() {
+		_ = e.migrations.Unlock(context.Background())
+	}()
+
+	stateMap, err := e.migrations.LatestState(ctx)
+	if err != nil {
+		return "", manifest.ResourceManifest{}, err
+	}
+	if _, exists := stateMap[targetID]; exists {
+		return "", manifest.ResourceManifest{}, fmt.Errorf("resource %s is already tracked in state ledger", targetID)
+	}
+
+	res, outputs, err := adopter.Adopt(ctx, name, cloudID)
+	if err != nil {
+		return "", manifest.ResourceManifest{}, fmt.Errorf("adopt %s (%s): %w", targetID, cloudID, err)
+	}
+
+	if err := manifest.AppendManifest(outFile, res); err != nil {
+		return "", manifest.ResourceManifest{}, err
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	resolvedID := outputs["id"]
+	if resolvedID == "" {
+		resolvedID = cloudID
+	}
+
+	updates := []migration.UpdateRecord{
+		{
+			Timestamp: now,
+			Actor:     actor,
+			Kind:      res.Kind,
+			Name:      res.Name,
+			CloudID:   resolvedID,
+			Details:   res.SpecSummary(),
+		},
+	}
+
+	stateMap[res.ID()] = migration.StateRecord{
+		Kind:        res.Kind,
+		Name:        res.Name,
+		CloudID:     resolvedID,
+		SpecSummary: res.SpecSummary(),
+		UpdatedAt:   now,
+	}
+
+	states := make([]migration.StateRecord, 0, len(stateMap))
+	for _, s := range stateMap {
+		states = append(states, s)
+	}
+
+	prefix, err := e.migrations.WriteMigration(ctx, updates, states)
+	if err != nil {
+		return "", manifest.ResourceManifest{}, err
+	}
+
+	return prefix, res, nil
 }
 
 func currentActor() string {
