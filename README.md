@@ -82,7 +82,7 @@ karnadhar status
 karnadhar destroy
 ```
 
-## Supported Resources (`v0.3.0`)
+## Supported Resources (`v0.7.0`)
 
 | Provider | Kind | Status | Key Spec Fields |
 | :--- | :--- | :--- | :--- |
@@ -111,7 +111,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.4:** `RDSInstance`
 * [x] **v0.5:** `InternetGateway` and `RouteTable`
 * [x] **v0.6:** `SecurityGroup`
-* [ ] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
+* [x] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
 * [ ] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
 * [ ] **v1.0:** Multi-cloud provider modules (`karnadhar-providers` for GCP, Azure, and DigitalOcean)
 
