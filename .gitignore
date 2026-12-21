@@ -30,10 +30,11 @@ go.work.sum
 .env
 
 # Editor/IDE
-# .idea/
-# .vscode/
+.idea/
+.vscode/
 
 # Local test projects & generated migration CSVs
+tmp/
 test-project/
 test-infra/
 *-update.csv
