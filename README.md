@@ -1,4 +1,4 @@
-# Karnadhar (`kd`)
+# Karnadhar
 
 > **Declarative YAML orchestration for cloud infrastructure.**
 
@@ -10,12 +10,16 @@
 
 **Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, open-source Infrastructure-as-Code CLI written in Go. Declare your cloud architecture in clean YAML manifests, preview live diffs directly against your cloud provider, and keep an immutable, human-readable audit trail of every change.
 
-## Principles
+## Why Karnadhar?
 
 * **Clean, Familiar YAML:** Describe your infrastructure in concise `.kd.yaml` files that read like clear documentation.
 * **Live Cloud Truth:** Every `plan` and `migrate` queries live cloud APIs directly, reconciling reality with your desired specification.
 * **Automatic Dependency Graph:** Reference outputs across resources (`${VPC.main.id}`, `${Subnet.public-1.id}`) and Karnadhar orders creation and reverse teardown automatically.
 * **Human-Readable Audit Ledger:** Every change is recorded in plain, timestamped CSV files (`<UTC>-update.csv`, `<UTC>-state.csv`, `applied.csv`)—easy to inspect in Git, terminal tools, or spreadsheets.
+* **Zero-Config S3 State & Distributed Locking:** Automatically bootstraps and hardens `karnadhar-state-<account>-<region>` (AES256 encryption, versioning, public access blocked) and prevents concurrent runs via atomic S3 conditional writes (`If-None-Match: *`).
+* **SQL-Migration-Style CSV Audit Trail:** Every `migrate`, `adopt`, or `destroy` writes `<UTC>-update.csv`, `<UTC>-state.csv`, and an append-only `applied.csv` with SHA-256 checksums—readable in Git, Excel, or compliance tools.
+* **Brownfield Cloud Adoption (`kd adopt`):** Import existing console-created AWS resources into declarative `*.kd.yaml` files and your state ledger in one command.
+* **Live Drift Detection (`kd drift`):** Detect out-of-band console edits (`IN_SYNC`, `DRIFTED`, `MISSING`, `ORPHANED`) with CI-friendly exit codes (`0` clean, `2` drift detected).
 
 ## Quickstart
 
@@ -67,19 +71,15 @@ spec:
     echo "Hello from Karnadhar!" > /var/tmp/karnadhar.txt
 ```
 
-### 4. Preview, Apply & Teardown
+
+### 3. Plan, Migrate, Check Drift & Destroy
 ```bash
-# Preview changes against live cloud state
-karnadhar plan
-
-# Reconcile infrastructure & record CSV audit logs
-karnadhar migrate
-
-# Inspect applied migration history
-karnadhar status
-
-# Tear down managed resources in reverse dependency order
-karnadhar destroy
+karnadhar plan             # Preview infrastructure diff against live AWS
+karnadhar migrate          # Apply changes in dependency order & write CSV audit logs
+karnadhar status           # View applied migration history from applied.csv
+karnadhar status --live    # Compare manifests & state ledger against live AWS
+karnadhar drift            # Alias for live drift check (exits with code 2 on drift)
+karnadhar destroy          # Tear down resources in reverse dependency order
 ```
 
 ### Extra
@@ -94,19 +94,30 @@ karnadhar unlock
 karnadhar status --local
 ```
 
+## CLI Reference
 
-## Supported Resources (`v0.7.0`)
+| Command | Description |
+| :--- | :--- |
+| `adopt <Kind> <name> <cloud-id>` | Import an existing AWS resource into `*.kd.yaml` (`--out adopted.kd.yaml`) and record an `ADOPT` migration |
+| `plan` | Preview infrastructure changes against live AWS without mutating state |
+| `migrate` | Apply changes in topological DAG order and write timestamped CSV audit logs |
+| `status` | Show applied migration history from `applied.csv` (pass `--live` for real-time drift status) |
+| `drift` | Compare declared `*.kd.yaml` manifests and state ledger against live cloud infrastructure |
+| `destroy` | Tear down managed resources in reverse topological order |
+| `unlock` | Force-release a stale `.lock` object from S3 or local state |
+| `version` | Print the installed `karnadhar` version |
 
-| Provider | Kind | Status | Key Spec Fields |
-| :--- | :--- | :--- | :--- |
-| **AWS** | `S3Bucket` | Available | `acl`, `versioning` |
-| **AWS** | `VPC` | Available | `cidrBlock`, `enableDnsHostnames`, `enableDnsSupport` |
-| **AWS** | `Subnet` | Available | `vpcId`, `cidrBlock`, `availabilityZone`, `mapPublicIpOnLaunch` |
-| **AWS** | `EC2Instance` | Available | `imageId`, `instanceType`, `subnetId`, `keyName`, `userData`, `securityGroupIdsCsv` |
-| **AWS** | `RDSInstance` | Available | `engine`, `instanceClass`, `allocatedStorage`, `subnetIdsCsv`, `masterPasswordEnv` |
-| **AWS** | `InternetGateway` | Available | `vpcId` |
-| **AWS** | `RouteTable` | Available | `vpcId`, `destinationCidrBlock`, `gatewayId`, `subnetIdsCsv` |
-| **AWS** | `SecurityGroup` | Available | `vpcId`, `description`, `ingress`, `ingressRules` |
+**Global Flags:**
+* `--local`: Store CSV audit logs and `.lock` in `./migrations/` instead of S3.
+* `--live`: Query live cloud state during `status` checks.
+
+
+## Supported AWS Resources (v0.9.0)
+
+* **Networking:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`
+* **Compute:** `EC2Instance`
+* **Database:** `RDSInstance`
+* **Storage:** `S3Bucket`
 
 ## Audit & State Ledger
 
@@ -118,15 +129,17 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 
 ## Roadmap
 
-* [x] **v0.1:** Core DAG reconciliation engine, CSV audit ledger, AWS `S3Bucket`
-* [x] **v0.2:** `VPC` and `Subnet`
-* [x] **v0.3:** `EC2Instance`
-* [x] **v0.4:** `RDSInstance`
-* [x] **v0.5:** `InternetGateway` and `RouteTable`
-* [x] **v0.6:** `SecurityGroup`
-* [x] **v0.7:** Zero-config S3 remote audit backend & `If-None-Match` distributed locking
-* [x] **v0.8:** Live cloud adoption (`karnadhar adopt` — import existing cloud resources into `.kd.yaml`)
-* [ ] **v1.0:** Multi-cloud provider modules (`karnadhar-providers` for GCP, Azure, and DigitalOcean)
+* [x] **v0.1 – v0.6:** Core YAML parser, `\${Kind.name.field}` dependency resolver, topological DAG engine, CSV audit migrations, and foundational AWS providers (`VPC`, `Subnet`, `IGW`, `RouteTable`, `SecurityGroup`, `EC2`, `RDS`, `S3`).
+* [x] **v0.7:** Zero-config S3 state backend with auto-hardening and atomic `If-None-Match` distributed locking (`kd unlock`).
+* [x] **v0.8:** Live cloud resource adoption (`kd adopt`) to import existing AWS resources into `*.kd.yaml`.
+* [x] **v0.9:** Live drift detection (`kd drift` / `kd status --live`) and state-aware dependency resolution during `plan`.
+* [ ] **v0.10:** `IAMRole` & `IAMPolicy` (assume-role trust policies, managed/inline attachments, instance profiles).
+* [ ] **v0.11:** `LoadBalancer` (ALB) & `Listener` (HTTP/HTTPS routing across subnets).
+* [ ] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
+* [ ] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
+* [ ] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
+* [ ] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
+* [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 
 ## Contributing
 
