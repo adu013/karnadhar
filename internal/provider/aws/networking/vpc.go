@@ -175,7 +175,7 @@ func (r *VPCReconciler) Adopt(ctx context.Context, name, cloudID string) (manife
 		VpcIds: []string{cloudID},
 	})
 	if err != nil {
-		return manifest.ResourceManifest{}, nil, fmt.Errorf("descrive vpc &s: %w", cloudID, err)
+		return manifest.ResourceManifest{}, nil, fmt.Errorf("descrive vpc %s: %w", cloudID, err)
 	}
 	if len(out.Vpcs) == 0 {
 		return manifest.ResourceManifest{}, nil, fmt.Errorf("vpc %q not found", cloudID)

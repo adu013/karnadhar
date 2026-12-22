@@ -21,6 +21,23 @@ const (
 	ActionNoop    Action = "NOOP"
 )
 
+type DriftStatus string
+
+const (
+	DriftInSync   DriftStatus = "IN_SYNC"
+	DriftModified DriftStatus = "DRIFTED"
+	DriftMissing  DriftStatus = "MISSING"
+	DriftOrphaned DriftStatus = "ORPHANED"
+)
+
+type DriftItem struct {
+	Kind    string
+	Name    string
+	CloudID string
+	Status  DriftStatus
+	Details string
+}
+
 type Diff struct {
 	Action  Action
 	Summary string
@@ -117,24 +134,33 @@ func (e *Engine) Plan(ctx context.Context, resources []manifest.ResourceManifest
 		return nil, err
 	}
 
+	stateMap, _ := e.migrations.LatestState(ctx)
+	knownOutputs := stateOutputs(stateMap)
+
 	var items []PlanItem
-	for _, res := range ordered {
-		rec, ok := e.reconcilers[res.Kind]
+	for _, rawRes := range ordered {
+		rec, ok := e.reconcilers[rawRes.Kind]
 		if !ok {
-			return nil, fmt.Errorf("unsupported resources kind %q", res.Kind)
+			return nil, fmt.Errorf("unsupported resources kind %q", rawRes.Kind)
 		}
-		// If a resource still has unresolved ${...} refs during Plan (before exists),
-		// show a clean CREATE preview instead of failing.
-		if len(res.Dependencies()) > 0 {
-			items = append(items, PlanItem{
-				Resource: res,
-				Diff: Diff{
-					Action:  ActionCreate,
-					Summary: fmt.Sprintf("Plan %s %q (pending dependency resolution)", res.Kind, res.Name),
-				},
-			})
-			continue
+
+		res := rawRes
+		if len(rawRes.Dependencies()) > 0 {
+			resolved, err := rawRes.ResolveRefs(knownOutputs)
+			if err != nil {
+				// Dependency hasn't been created/adopted yet; show a clean CREATE preview.
+				items = append(items, PlanItem{
+					Resource: rawRes,
+					Diff: Diff{
+						Action:  ActionCreate,
+						Summary: fmt.Sprintf("Plan %s %q (pending dependency resolution)", rawRes.Kind, rawRes.Name),
+					},
+				})
+				continue
+			}
+			res = resolved
 		}
+
 		diff, err := rec.Plan(ctx, res)
 		if err != nil {
 			return nil, fmt.Errorf("plan %s: %w", res.ID(), err)
@@ -142,6 +168,100 @@ func (e *Engine) Plan(ctx context.Context, resources []manifest.ResourceManifest
 		items = append(items, PlanItem{Resource: res, Diff: diff})
 	}
 	return items, nil
+}
+
+// Drift compares declared *.kd.yaml manifest and the latest state snapshot against live cloud infrastructure.
+func (e *Engine) Drift(ctx context.Context, resources []manifest.ResourceManifest) ([]DriftItem, error) {
+	ordered, err := TopoSort(resources)
+	if err != nil {
+		return nil, err
+	}
+
+	stateMap, err := e.migrations.LatestState(ctx)
+	if err != nil {
+		return nil, err
+	}
+	knownOutputs := stateOutputs(stateMap)
+
+	declared := make(map[string]bool, len(ordered))
+	var report []DriftItem
+
+	for _, rawRes := range ordered {
+		declared[rawRes.ID()] = true
+		rec, ok := e.reconcilers[rawRes.Kind]
+		if !ok {
+			return nil, fmt.Errorf("unsupported resource kind %q", rawRes.Kind)
+		}
+
+		cloudID := "-"
+		if st, exists := stateMap[rawRes.ID()]; exists && st.CloudID != "" {
+			cloudID = st.CloudID
+		}
+
+		res, err := rawRes.ResolveRefs(knownOutputs)
+		if err != nil {
+			report = append(report, DriftItem{
+				Kind:    rawRes.Kind,
+				Name:    rawRes.Name,
+				CloudID: cloudID,
+				Status:  DriftMissing,
+				Details: "not yet applied (unresolved parent dependency)",
+			})
+			continue
+		}
+
+		diff, err := rec.Plan(ctx, res)
+		if err != nil {
+			return nil, fmt.Errorf("drift check %s: %w", res.ID(), err)
+		}
+
+		switch diff.Action {
+		case ActionNoop:
+			report = append(report, DriftItem{
+				Kind:    res.Kind,
+				Name:    res.Name,
+				CloudID: cloudID,
+				Status:  DriftInSync,
+				Details: diff.Summary,
+			})
+		case ActionCreate:
+			status := DriftMissing
+			details := "not yet created in cloud"
+			if cloudID != "-" {
+				details = fmt.Sprintf("deleted out-of-bound in cloud (expected %s)", cloudID)
+			}
+			report = append(report, DriftItem{
+				Kind:    res.Kind,
+				Name:    res.Name,
+				CloudID: cloudID,
+				Status:  status,
+				Details: details,
+			})
+		case ActionUpdate, ActionReplace:
+			report = append(report, DriftItem{
+				Kind:    res.Kind,
+				Name:    res.Name,
+				CloudID: cloudID,
+				Status:  DriftModified,
+				Details: diff.Summary,
+			})
+		}
+	}
+
+	// Surface resources tracked in state ledger that were removed from *.kd.yaml
+	for id, st := range stateMap {
+		if !declared[id] {
+			report = append(report, DriftItem{
+				Kind:    st.Kind,
+				Name:    st.Name,
+				CloudID: st.CloudID,
+				Status:  DriftOrphaned,
+				Details: "exists in state ledger but removed from *.kd.yaml",
+			})
+		}
+	}
+
+	return report, nil
 }
 
 // Migrate reconciles live infrastructure and writes <UTC>-update.csv, <UTC>-state.csv, and applied.csv.
@@ -382,6 +502,19 @@ func (e *Engine) Adopt(ctx context.Context, kind, name, cloudID, outFile string,
 	}
 
 	return prefix, res, nil
+}
+
+// stateOutputs converts LatestState records into a lookup map for resolving ${Kind.name.id} during Plan/Drift.
+func stateOutputs(stateMap map[string]migration.StateRecord) map[string]map[string]string {
+	out := make(map[string]map[string]string, len(stateMap))
+	for id, rec := range stateMap {
+		if rec.CloudID != "" {
+			out[id] = map[string]string{
+				"id": rec.CloudID,
+			}
+		}
+	}
+	return out
 }
 
 func currentActor() string {

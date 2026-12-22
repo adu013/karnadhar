@@ -18,7 +18,7 @@ import (
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.8.0"
+const version = "0.9.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -38,9 +38,13 @@ func main() {
 	}
 
 	localMode := false
+	liveMode := false
 	for _, arg := range os.Args[2:] {
-		if arg == "--local" {
+		switch arg {
+		case "--local":
 			localMode = true
+		case "--live":
+			liveMode = true
 		}
 	}
 
@@ -76,7 +80,7 @@ func main() {
 	}
 
 	// `karnadhar status` works offline without calling the AWS APIs
-	if cmd == "status" {
+	if cmd == "status" && !liveMode {
 		runStatus(ctx, store)
 		return
 	}
@@ -117,6 +121,8 @@ func main() {
 		runPlan(ctx, eng, resources)
 	case "migrate":
 		runMigrate(ctx, eng, resources)
+	case "drift", "status":
+		runDrift(ctx, eng, resources)
 	case "destroy":
 		runDestroy(ctx, eng, resources)
 	default:
@@ -249,6 +255,31 @@ func runAdopt(ctx context.Context, eng *engine.Engine, workDir string, existing 
 	fmt.Printf(" - Audit migration %s recorded in %s\n", prefix, eng.BackendLocation())
 }
 
+func runDrift(ctx context.Context, eng *engine.Engine, resources []manifest.ResourceManifest) {
+	items, err := eng.Drift(ctx, resources)
+	if err != nil {
+		fatal("drift check failed: %v", err)
+	}
+
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintln(w, "RESOURCES\tCLOUD ID\tSTATUS\tDETAILS")
+
+	drifted := 0
+	for _, item := range items {
+		if item.Status != engine.DriftInSync {
+			drifted++
+		}
+		fmt.Fprintf(w, "%s/%s\t%s\t%s\t%s\n", item.Kind, item.Name, item.CloudID, item.Status, item.Details)
+	}
+	w.Flush()
+
+	if drifted > 0 {
+		fmt.Printf("\n Drift detected: %d of %d resource(s) out of sync.\n", drifted, len(items))
+		os.Exit(2)
+	}
+	fmt.Printf("\nAll %d resources(s) are IN_SYNC with live cloud state.\n", len(items))
+}
+
 func printUsage() {
 	fmt.Println(`Karnadhar (kd) - Opinionated YAML Iac with ORM-style CSV migration.
 
@@ -260,8 +291,14 @@ Commands:
   plan     Preview Infrastructure changes against live AWS
   migrate  Apply changes and record timestamped CSV migrations
   status   Show applied migration history from migrations/applied.csv
+  drift    Compare declared manifests and state ledger against live cloud state
   destroy  Tear down resources defined in *.kd.yaml
-  version  Print karnadhar version`)
+  unlock   Force-release a stale state lock (.lock)
+  version  Print karnadhar version
+
+Flags:
+  --local  Use local ./migrations/directory instead of zero-config S3 backend
+  --live   Query live cloud state during status checks`)
 }
 
 func fatal(format string, args ...any) {
