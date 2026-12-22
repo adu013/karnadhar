@@ -94,7 +94,7 @@ func parseIngressRules(res manifest.ResourceManifest) ([]sgRule, error) {
 			parts := strings.Split(strings.TrimSpace(entry), ":")
 			if len(parts) != 3 {
 				return nil, fmt.Errorf(
-					"SecurityGroup %q: invalid ingressRules entry %q (expected protocol:port:cidr)", res.Name,
+					"SecurityGroup %q: invalid ingressRules entry %q (expected protocol:port:cidr)", res.Name, entry,
 				)
 			}
 			port, err := strconv.Atoi(strings.TrimSpace(parts[1]))
@@ -132,7 +132,7 @@ func liveIngress(sg *types.SecurityGroup) map[string]bool {
 func (r *SecurityGroupReconciler) Plan(ctx context.Context, res manifest.ResourceManifest) (engine.Diff, error) {
 	wantVPC := strings.TrimSpace(res.GetString("vpcId", ""))
 	if wantVPC == "" {
-		return engine.Diff{}, fmt.Errorf("SecurityGroup %g: spec.vpcId is required", res.Name)
+		return engine.Diff{}, fmt.Errorf("SecurityGroup %q: spec.vpcId is required", res.Name)
 	}
 	wantRules, err := parseIngressRules(res)
 	if err != nil {
@@ -140,6 +140,9 @@ func (r *SecurityGroupReconciler) Plan(ctx context.Context, res manifest.Resourc
 	}
 
 	live, err := FindSecurityGroupByName(ctx, r.client, res.Name)
+	if err != nil {
+		return engine.Diff{}, err
+	}
 	if live == nil {
 		return engine.Diff{
 			Action: engine.ActionCreate,
@@ -162,13 +165,6 @@ func (r *SecurityGroupReconciler) Plan(ctx context.Context, res manifest.Resourc
 	wantSet := make(map[string]bool, len(wantRules))
 	for _, wr := range wantRules {
 		wantSet[ruleKey(wr.Protocol, wr.FromPort, wr.ToPort, wr.CidrIp)] = true
-	}
-
-	if len(gotSet) != len(wantSet) {
-		return engine.Diff{
-			Action:  engine.ActionUpdate,
-			Summary: fmt.Sprintf("Update SecurityGroup %q (%s) ingress rules", res.Name, sgID),
-		}, nil
 	}
 
 	if len(gotSet) != len(wantSet) {
