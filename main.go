@@ -15,10 +15,11 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 	compute "github.com/adu013/karnadhar/internal/provider/aws/compute"
 	"github.com/adu013/karnadhar/internal/provider/aws/database"
+	iamsystem "github.com/adu013/karnadhar/internal/provider/aws/iam"
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.9.0"
+const version = "0.10.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -106,6 +107,8 @@ func main() {
 	// Write engine & register cloud resource reconcilers
 	eng := engine.New(store)
 	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
+	eng.Register(iamsystem.NewPolicyReconciler(awsCfg))
+	eng.Register(iamsystem.NewRoleReconciler(awsCfg))
 	eng.Register(networking.NewVPCReconciler(awsCfg))
 	eng.Register(networking.NewSubnetReconciler(awsCfg))
 	eng.Register(networking.NewInternetGatewayReconciler(awsCfg))

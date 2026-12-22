@@ -16,6 +16,8 @@ github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 h1:XKIkHY7yRHnTJrixMmcA1qIm3qe
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15/go.mod h1:HqYW3gHCQl0tF6dO7kXgc0wFe1Yng0hgCEI7Xa3rK54=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.352.1 h1:2LqKHEEOb6Pch+OU7WqAMHw4PzluQ/wbcWJy4dWCi3k=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.352.1/go.mod h1:3xbRIBGZ3YlC119xPhTAVlwJYjnk4soJbEXWAXkWZvQ=
+github.com/aws/aws-sdk-go-v2/service/iam v1.72.2 h1:wVMQm5Rt5HfF+8ljbQOCKvB82bQYNPpL0He4vvMdtIw=
+github.com/aws/aws-sdk-go-v2/service/iam v1.72.2/go.mod h1:pkLrY55/JfLVI4Mc3TYtebi/STHA/SO3ceUgt/szzX4=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.31 h1:N7DGOwXDeJ5kafYVxxDS6QAHn3Oa2vIMco1tbzQrJ40=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.31/go.mod h1:2ZxgJ1HqSWB4X12KmW0aq7hySBYy6T6gJJD5FTBvTFI=
 github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.16 h1:D2smhPZgqVLuc8rmuvb6wrG4sgut9iv1BN8W2twFtfo=
