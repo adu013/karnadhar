@@ -195,6 +195,25 @@ func (r *ListenerReconciler) Destroy(ctx context.Context, res manifest.ResourceM
 	if albARN == "" || strings.HasPrefix(albARN, "${") {
 		return nil
 	}
+	if strings.HasPrefix(albARN, "${Loadbalancer.") {
+		parts := strings.Split(strings.TrimSuffix(strings.TrimPrefix(albARN, "${LoadBalancer."), "}"), ".")
+		if len(parts) > 0 && parts[0] != "" {
+			out, err := r.client.DescribeLoadBalancers(ctx, &elasticloadbalancingv2.DescribeLoadBalancersInput{
+				Names: []string{parts[0]},
+			})
+			if err != nil {
+				var notFound *types.LoadBalancerNotFoundException
+				if errors.As(err, &notFound) {
+					return nil
+				}
+				return err
+			}
+			if len(out.LoadBalancers) == 0 {
+				return nil
+			}
+			albARN = aws.ToString(out.LoadBalancers[0].LoadBalancerArn)
+		}
+	}
 	port := int32(res.GetInt("port", 80))
 	live, err := r.findListener(ctx, albARN, port)
 	if err != nil || live == nil {
