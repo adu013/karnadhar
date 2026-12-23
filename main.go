@@ -18,9 +18,10 @@ import (
 	elbsystem "github.com/adu013/karnadhar/internal/provider/aws/elb"
 	iamsystem "github.com/adu013/karnadhar/internal/provider/aws/iam"
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
+	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.12.0"
+const version = "0.13.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -120,6 +121,7 @@ func main() {
 	eng.Register(elbsystem.NewTargetGroupReconciler(awsCfg))
 	eng.Register(elbsystem.NewLoadBalancerReconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
+	eng.Register(route53system.NewRecordReconciler(awsCfg))
 
 	switch cmd {
 	case "adopt":

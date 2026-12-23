@@ -30,6 +30,8 @@ github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.15 h1:5w2E7ndu7XOt6
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.15/go.mod h1:1WgfBCsJYL6E7T2QkkE8kQvo7uG+5+z2LpaQ9L6pjZs=
 github.com/aws/aws-sdk-go-v2/service/rds v1.139.1 h1:W5xXvHypdYUuAxso9qkljT4ZnhkkotIZrQKkFrTIVZE=
 github.com/aws/aws-sdk-go-v2/service/rds v1.139.1/go.mod h1:kSt+nBmmujG5E6tU+5HEZHZUSpigdeyFuuS930jXyc4=
+github.com/aws/aws-sdk-go-v2/service/route53 v1.76.2 h1:jSIpFGSZkL3rPAYSQ2qM9UOaF3srWMDLkVwL+JD2754=
+github.com/aws/aws-sdk-go-v2/service/route53 v1.76.2/go.mod h1:hT5dxYA0yMIaxoT+zwF0pKFbeDzdRELPJU48KbIP6WE=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1 h1:fOeEIKMlgwKbMFSNMM+pLo2NPRJ1dSKbaAuZYGXUVR0=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1/go.mod h1:xHaAZkbYuIc9UtLZxdoeyhzmx06g1paDjPkHgljJU/I=
 github.com/aws/aws-sdk-go-v2/service/signin v1.14.3 h1:iWgA/aDj99JAb3VO5PWw9iF5weoTQm7wxLEMT0Ex/MY=
