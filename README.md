@@ -111,9 +111,9 @@ karnadhar status --local
 * `--local`: Store CSV audit logs and `.lock` in `./migrations/` instead of S3.
 * `--live`: Query live cloud state during `status` checks.
 
-## Supported AWS Resources (v0.10.0)
+## Supported AWS Resources (v0.11.0)
 
-* **Networking:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`
+* **Networking & Load Balancing:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`
 * **Security & Identity:** `IAMRole`, `IAMPolicy`
 * **Compute:** `EC2Instance`
 * **Database:** `RDSInstance`
@@ -134,7 +134,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.8:** Live cloud resource adoption (`kd adopt`) to import existing AWS resources into `*.kd.yaml`.
 * [x] **v0.9:** Live drift detection (`kd drift` / `kd status --live`) and state-aware dependency resolution during `plan`.
 * [x] **v0.10:** `IAMRole` & `IAMPolicy` (assume-role trust policies, managed/inline attachments, instance profiles).
-* [ ] **v0.11:** `LoadBalancer` (ALB) & `Listener` (HTTP/HTTPS routing across subnets).
+* [x] **v0.11:** `LoadBalancer` (ALB) & `Listener` (HTTP/HTTPS routing across subnets).
 * [ ] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
 * [ ] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
 * [ ] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
