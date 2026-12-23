@@ -110,19 +110,31 @@ func (r ResourceManifest) SpecSummary() string {
 
 var refPattern = regexp.MustCompile(`\$\{([A-Za-z0-9_]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_]+)\}`)
 
-// Dependencies spans spec string values for ${Kind.name.field} references.
-func (r ResourceManifest) Dependencies() []string {
-	seen := make(map[string]bool)
-	for _, v := range r.Spec {
-		s, ok := v.(string)
-		if !ok {
-			continue
-		}
-		for _, m := range refPattern.FindAllStringSubmatch(s, -1) {
+func collectDeps(v any, seen map[string]bool) {
+	switch val := v.(type) {
+	case string:
+		for _, m := range refPattern.FindAllStringSubmatch(val, -1) {
 			if len(m) == 4 {
 				seen[m[1]+"/"+m[2]] = true
 			}
 		}
+	case []any:
+		for _, item := range val {
+			collectDeps(item, seen)
+		}
+	case map[string]any:
+		for _, item := range val {
+			collectDeps(item, seen)
+		}
+	}
+}
+
+// Dependencies spans spec values (including list and nested maps)
+// for ${Kind.name.field} references.
+func (r ResourceManifest) Dependencies() []string {
+	seen := make(map[string]bool)
+	for _, v := range r.Spec {
+		collectDeps(v, seen)
 	}
 	deps := make([]string, 0, len(seen))
 	for d := range seen {
@@ -132,42 +144,67 @@ func (r ResourceManifest) Dependencies() []string {
 	return deps
 }
 
-// ResolveRefs replaces ${Kind.name.field} placeholders with live outputs from prior resources.
-func (r ResourceManifest) ResolveRefs(outputs map[string]map[string]string) (ResourceManifest, error) {
-	cloned := ResourceManifest{
-		Kind: r.Kind,
-		Name: r.Name,
-		Spec: make(map[string]any, len(r.Spec)),
-	}
-	for k, v := range r.Spec {
-		s, ok := v.(string)
-		if !ok {
-			cloned.Spec[k] = v
-			continue
-		}
+func resolveNode(v any, ownerID string, outputs map[string]map[string]string) (any, error) {
+	switch val := v.(type) {
+	case string:
 		var resolveErr error
-		resolved := refPattern.ReplaceAllStringFunc(s, func(match string) string {
+		resolved := refPattern.ReplaceAllStringFunc(val, func(match string) string {
 			m := refPattern.FindStringSubmatch(match)
 			resID := m[1] + "/" + m[2]
 			field := m[3]
 			resOut, exists := outputs[resID]
 			if !exists {
-				resolveErr = fmt.Errorf("unresolved dependency %s referenced by %s", resID, r.ID())
+				resolveErr = fmt.Errorf("unresolved dependency %s referenced by %s", resID, ownerID)
 				return match
 			}
-			val, hasField := resOut[field]
+			outVal, hasField := resOut[field]
 			if !hasField {
-				resolveErr = fmt.Errorf("resource %s has no output field %q (referenced by %s)", resID, field, r.ID())
+				resolveErr = fmt.Errorf("resource %s has no output field %q (referenced by %s)", resID, field, ownerID)
 				return match
 			}
-			return val
+			return outVal
 		})
 		if resolveErr != nil {
-			return ResourceManifest{}, resolveErr
+			return nil, resolveErr
 		}
-		cloned.Spec[k] = resolved
+		return resolved, nil
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			resolved, err := resolveNode(item, ownerID, outputs)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = resolved
+		}
+		return out, nil
+	case map[string]any:
+		out := make(map[string]any, len(val))
+		for k, item := range val {
+			resolved, err := resolveNode(item, ownerID, outputs)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = resolved
+		}
+		return out, nil
+	default:
+		return v, nil
 	}
-	return cloned, nil
+}
+
+// ResolveRefs replaces ${Kind.name.field} placeholders with live outputs from prior resources.
+func (r ResourceManifest) ResolveRefs(outputs map[string]map[string]string) (ResourceManifest, error) {
+	resolvedSpec, err := resolveNode(r.Spec, r.ID(), outputs)
+	if err != nil {
+		return ResourceManifest{}, err
+	}
+	specMap, _ := resolvedSpec.(map[string]any)
+	return ResourceManifest{
+		Kind: r.Kind,
+		Name: r.Name,
+		Spec: specMap,
+	}, nil
 }
 
 // LoadConfig reads config.yaml from dir if it exists.

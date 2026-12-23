@@ -15,11 +15,12 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 	compute "github.com/adu013/karnadhar/internal/provider/aws/compute"
 	"github.com/adu013/karnadhar/internal/provider/aws/database"
+	elbsystem "github.com/adu013/karnadhar/internal/provider/aws/elb"
 	iamsystem "github.com/adu013/karnadhar/internal/provider/aws/iam"
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 )
 
-const version = "0.10.0"
+const version = "0.10.5"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -115,6 +116,8 @@ func main() {
 	eng.Register(networking.NewRouteTableReconciler(awsCfg))
 	eng.Register(networking.NewSecurityGroupReconciler(awsCfg))
 	eng.Register(compute.NewEC2Reconciler(awsCfg))
+	eng.Register((elbsystem.NewListenerReconciler(awsCfg)))
+	eng.Register(elbsystem.NewLoadBalancerReconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
 
 	switch cmd {
