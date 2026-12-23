@@ -113,7 +113,7 @@ karnadhar status --local
 
 ## Supported AWS Resources (v0.11.0)
 
-* **Networking & Load Balancing:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`, `TargetGroup`
+* **Networking & DNS:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`, `TargetGroup`, `Route53Record`
 * **Security & Identity:** `IAMRole`, `IAMPolicy`
 * **Compute:** `EC2Instance`
 * **Database:** `RDSInstance`
@@ -136,7 +136,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.10:** `IAMRole` & `IAMPolicy` (assume-role trust policies, managed/inline attachments, instance profiles).
 * [x] **v0.11:** `LoadBalancer` (ALB) & `Listener` (HTTP/HTTPS routing across subnets).
 * [x] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
-* [ ] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
+* [x] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
 * [ ] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
 * [ ] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
