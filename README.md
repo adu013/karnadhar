@@ -113,7 +113,7 @@ karnadhar status --local
 
 ## Supported AWS Resources (v0.11.0)
 
-* **Networking & Load Balancing:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`
+* **Networking & Load Balancing:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`, `TargetGroup`
 * **Security & Identity:** `IAMRole`, `IAMPolicy`
 * **Compute:** `EC2Instance`
 * **Database:** `RDSInstance`
@@ -135,7 +135,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.9:** Live drift detection (`kd drift` / `kd status --live`) and state-aware dependency resolution during `plan`.
 * [x] **v0.10:** `IAMRole` & `IAMPolicy` (assume-role trust policies, managed/inline attachments, instance profiles).
 * [x] **v0.11:** `LoadBalancer` (ALB) & `Listener` (HTTP/HTTPS routing across subnets).
-* [ ] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
+* [x] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
 * [ ] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
 * [ ] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
 * [ ] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
