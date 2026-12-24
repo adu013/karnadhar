@@ -15,13 +15,14 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 	compute "github.com/adu013/karnadhar/internal/provider/aws/compute"
 	"github.com/adu013/karnadhar/internal/provider/aws/database"
+	ecssystem "github.com/adu013/karnadhar/internal/provider/aws/ecs"
 	elbsystem "github.com/adu013/karnadhar/internal/provider/aws/elb"
 	iamsystem "github.com/adu013/karnadhar/internal/provider/aws/iam"
 	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
 	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.13.0"
+const version = "0.14.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -122,6 +123,8 @@ func main() {
 	eng.Register(elbsystem.NewLoadBalancerReconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
 	eng.Register(route53system.NewRecordReconciler(awsCfg))
+	eng.Register(ecssystem.NewClusterReconciler(awsCfg))
+	eng.Register(ecssystem.NewServiceReconciler(awsCfg))
 
 	switch cmd {
 	case "adopt":
