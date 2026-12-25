@@ -1,7 +1,7 @@
 github.com/aws/aws-sdk-go-v2 v1.51.2 h1:qctFgj+9zkrTcCOqHm5ZlrXToyVXLPUYF2uFSO4ZGfY=
 github.com/aws/aws-sdk-go-v2 v1.51.2/go.mod h1:w2QxbADxvPZZyTa2RUgI+/pPbAHdp6q9fi5tDcNVIEE=
-github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.29 h1:LfdRwpJ0Dfh+vpqHevmmnFnMoc3/lfB4pdHOfWpLfH4=
-github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.29/go.mod h1:r6fijnrGRQ4OnSGyHYuFcC7G6wdwB4Ld8WhiIaGZHx0=
+github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.2 h1:bv5wiQvwL27c/gdQIVi7XKQdX/Vc2XPJvlX468e9LAQ=
+github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.2/go.mod h1:asxTmNNc13MmnvjaIH2p66WFDnYNpYTgvIyvvVE28b4=
 github.com/aws/aws-sdk-go-v2/config v1.33.27 h1:a69YqfyxVJm+w18sAfnsQr1wFxPBEKd9yrrmGWFht8o=
 github.com/aws/aws-sdk-go-v2/config v1.33.27/go.mod h1:7KzWzD/EGuWcApyw9zGsvAjfUpPYBQBp9QhK7jLtGKw=
 github.com/aws/aws-sdk-go-v2/credentials v1.21.8 h1:z3IZrxsjuKn+c0P9xFEmZI1WIUdYyG+4sgoFFYGIVcE=
@@ -30,6 +30,8 @@ github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.19 h1:+pAMqlvn
 github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.19/go.mod h1:POkO2BzXkgOkN5PZpsxwx49C1ivEZIVZvbUvAIPXhGo=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.15 h1:5w2E7ndu7XOt62yvu2vGm/Rv7WDn1oQjrJ7Dt1NTVTM=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.15/go.mod h1:1WgfBCsJYL6E7T2QkkE8kQvo7uG+5+z2LpaQ9L6pjZs=
+github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2 h1:Fi7mVxZ0D50ZxaG4k6S8YgSZBvI6a3frawY+A6nVOaI=
+github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2/go.mod h1:78xJw4QkyJPeWkWVvkmtPbWtTJOD4zySYY7pMgTeyNs=
 github.com/aws/aws-sdk-go-v2/service/rds v1.139.1 h1:W5xXvHypdYUuAxso9qkljT4ZnhkkotIZrQKkFrTIVZE=
 github.com/aws/aws-sdk-go-v2/service/rds v1.139.1/go.mod h1:kSt+nBmmujG5E6tU+5HEZHZUSpigdeyFuuS930jXyc4=
 github.com/aws/aws-sdk-go-v2/service/route53 v1.76.2 h1:jSIpFGSZkL3rPAYSQ2qM9UOaF3srWMDLkVwL+JD2754=
