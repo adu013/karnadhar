@@ -23,7 +23,7 @@ import (
 	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.15.0"
+const version = "0.16.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -123,6 +123,7 @@ func main() {
 	eng.Register(elbsystem.NewTargetGroupReconciler(awsCfg))
 	eng.Register(elbsystem.NewLoadBalancerReconciler(awsCfg))
 	eng.Register(database.NewRDSReconciler(awsCfg))
+	eng.Register(route53system.NewHostedZoneReconciler(awsCfg))
 	eng.Register(route53system.NewRecordReconciler(awsCfg))
 	eng.Register(ecssystem.NewClusterReconciler(awsCfg))
 	eng.Register(ecssystem.NewServiceReconciler(awsCfg))

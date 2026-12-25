@@ -216,7 +216,49 @@ func (r *RecordReconciler) Destroy(ctx context.Context, res manifest.ResourceMan
 	if zoneID == "" {
 		return nil
 	}
+
+	if strings.HasPrefix(zoneID, "${Route53HostedZone") {
+		inner := strings.TrimSuffix(strings.TrimPrefix(zoneID, "${Route53HostedZone."), "}")
+		parts := strings.Split(inner, ".")
+		zoneResName := parts[0]
+
+		hzList, err := r.client.ListHostedZones(ctx, &route53.ListHostedZonesInput{})
+		if err != nil {
+			return err
+		}
+		resolved := ""
+		for _, hz := range hzList.HostedZones {
+			id := normalizeZoneID(aws.ToString(hz.Id))
+			if strings.TrimSuffix(aws.ToString(hz.Name), ".") == zoneResName {
+				resolved = id
+				break
+			}
+			tagsOut, err := r.client.ListTagsForResource(ctx, &route53.ListTagsForResourceInput{
+				ResourceType: types.TagResourceTypeHostedzone,
+				ResourceId:   aws.String(id),
+			})
+			if err == nil && tagsOut.ResourceTagSet != nil {
+				for _, t := range tagsOut.ResourceTagSet.Tags {
+					if aws.ToString(t.Key) == "karnadhar.dev/name" && aws.ToString(t.Value) == zoneResName {
+						resolved = id
+						break
+					}
+				}
+			}
+			if resolved != "" {
+				break
+			}
+		}
+		if resolved == "" {
+			return nil
+		}
+		zoneID = resolved
+	}
+
 	recName := normalizeDNSName(res.GetString("recordName", res.Name))
+	if recName == "" {
+		return nil
+	}
 	recType := strings.ToUpper(strings.TrimSpace(res.GetString("type", "A")))
 
 	live, err := r.findRecord(ctx, zoneID, recName, recType)
