@@ -111,10 +111,10 @@ karnadhar status --local
 * `--local`: Store CSV audit logs and `.lock` in `./migrations/` instead of S3.
 * `--live`: Query live cloud state during `status` checks.
 
-## Supported AWS Resources (v0.14.0)
+## Supported AWS Resources (v0.15.0)
 
 * **Networking & DNS:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`, `TargetGroup`, `Route53Record`
-* **Compute & Containers:** `EC2Instance`, `ECSCluster`, `ECSService`
+* **Compute, Containers & Serverless:** `EC2Instance`, `ECSCluster`, `ECSService`, `LambdaFunction`
 * **Security & Identity:** `IAMRole`, `IAMPolicy`
 * **Database:** `RDSInstance`
 * **Storage:** `S3Bucket`
@@ -138,7 +138,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.12:** `TargetGroup` (instance & IP target modes with health checks).
 * [x] **v0.13:** `Route53Record` (Alias, A, and CNAME DNS records).
 * [x] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
-* [ ] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
+* [x] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [ ] **v0.16:** `Route53HostedZone` (public and private VPC-associated DNS hosted zones).
 * [ ] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
