@@ -11,7 +11,8 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 )
 
 type SubnetReconciler struct {
@@ -27,7 +28,7 @@ func (r *SubnetReconciler) Kind() string { return "Subnet" }
 
 func FindSubnetByName(ctx context.Context, client *ec2.Client, name string) (*types.Subnet, error) {
 	out, err := client.DescribeSubnets(ctx, &ec2.DescribeSubnetsInput{
-		Filters: awsprovider.NameFilters(name),
+		Filters: tags.NameFilters(name),
 	})
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ func (r *SubnetReconciler) Apply(ctx context.Context, res manifest.ResourceManif
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeSubnet,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		}
@@ -184,7 +185,7 @@ func (r *SubnetReconciler) Adopt(ctx context.Context, name, cloudID string) (man
 
 	if _, err := r.client.CreateTags(ctx, &ec2.CreateTagsInput{
 		Resources: []string{cloudID},
-		Tags:      awsprovider.KarnadharTags(name),
+		Tags:      tags.KarnadharTags(name),
 	}); err != nil {
 		return manifest.ResourceManifest{}, nil, fmt.Errorf("tag adopted subnet %s: %w", cloudID, err)
 	}

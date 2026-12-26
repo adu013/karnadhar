@@ -7,7 +7,7 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
@@ -27,7 +27,7 @@ func (r *InternetGatewayReconciler) Kind() string { return "InternetGateway" }
 
 func FindIGByName(ctx context.Context, client *ec2.Client, name string) (*types.InternetGateway, error) {
 	out, err := client.DescribeInternetGateways(ctx, &ec2.DescribeInternetGatewaysInput{
-		Filters: awsprovider.NameFilters(name),
+		Filters: tags.NameFilters(name),
 	})
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (r *InternetGatewayReconciler) Apply(ctx context.Context, res manifest.Reso
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeInternetGateway,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		})

@@ -13,8 +13,9 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
-	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
+
+	"github.com/adu013/karnadhar/internal/provider/aws/networking"
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 )
 
 type EC2Reconciler struct {
@@ -49,7 +50,7 @@ func (r *EC2Reconciler) resolveSubnetID(ctx context.Context, res manifest.Resour
 // FindInstanceByName looks up a non-terminated Karnadhar-managed EC2 instance by Name tag.
 func FindInstanceByName(ctx context.Context, client *ec2.Client, name string) (*types.Instance, error) {
 	filters := append(
-		awsprovider.NameFilters(name),
+		tags.NameFilters(name),
 		types.Filter{
 			Name:   aws.String("instance-state-name"),
 			Values: []string{"pending", "running", "stopping", "stopped"},
@@ -153,7 +154,7 @@ func (r *EC2Reconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeInstance,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 )
 
 type VPCReconciler struct {
@@ -27,7 +27,7 @@ func (r *VPCReconciler) Kind() string { return "VPC" }
 
 func FindVPCByName(ctx context.Context, client *ec2.Client, name string) (*types.Vpc, error) {
 	out, err := client.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{
-		Filters: awsprovider.NameFilters(name),
+		Filters: tags.NameFilters(name),
 	})
 	if err != nil {
 		return nil, err
@@ -123,7 +123,7 @@ func (r *VPCReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeVpc,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		})
@@ -194,7 +194,7 @@ func (r *VPCReconciler) Adopt(ctx context.Context, name, cloudID string) (manife
 
 	if _, err := r.client.CreateTags(ctx, &ec2.CreateTagsInput{
 		Resources: []string{cloudID},
-		Tags:      awsprovider.KarnadharTags(name),
+		Tags:      tags.KarnadharTags(name),
 	}); err != nil {
 		return manifest.ResourceManifest{}, nil, fmt.Errorf("tag adopted vpc %s: %w", cloudID, err)
 	}

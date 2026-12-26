@@ -19,6 +19,7 @@ import (
 type ProjectConfig struct {
 	Project     string `yaml:"project"`
 	Environment string `yaml:"environment"`
+	Provider    string `yaml:"provider"`
 	Region      string `yaml:"region"`
 	Backend     string `yaml:"backend"`
 	StateBucket string `yaml:"stateBucket"`
@@ -219,6 +220,7 @@ func LoadConfig(dir string) (ProjectConfig, error) {
 	cfg := ProjectConfig{
 		Project:     filepath.Base(dir),
 		Environment: "default",
+		Provider:    "aws",
 		Region:      "us-east-1",
 		Backend:     "s3",
 	}
@@ -232,6 +234,9 @@ func LoadConfig(dir string) (ProjectConfig, error) {
 	}
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("parse config.yaml: %w", err)
+	}
+	if cfg.Provider == "" {
+		cfg.Provider = "aws"
 	}
 	if cfg.Project == "" {
 		cfg.Project = filepath.Base(dir)

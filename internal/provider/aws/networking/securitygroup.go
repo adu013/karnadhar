@@ -8,7 +8,7 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
@@ -28,7 +28,7 @@ func (r *SecurityGroupReconciler) Kind() string { return "SecurityGroup" }
 
 func FindSecurityGroupByName(ctx context.Context, client *ec2.Client, name string) (*types.SecurityGroup, error) {
 	out, err := client.DescribeSecurityGroups(ctx, &ec2.DescribeSecurityGroupsInput{
-		Filters: awsprovider.NameFilters(name),
+		Filters: tags.NameFilters(name),
 	})
 	if err != nil {
 		return nil, err
@@ -212,7 +212,7 @@ func (r *SecurityGroupReconciler) Apply(ctx context.Context, res manifest.Resour
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeSecurityGroup,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		})

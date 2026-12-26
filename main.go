@@ -7,24 +7,14 @@ import (
 	"path/filepath"
 	"text/tabwriter"
 
-	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
 	"github.com/adu013/karnadhar/internal/migration"
+
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
-	"github.com/adu013/karnadhar/internal/provider/aws/amplify"
-	compute "github.com/adu013/karnadhar/internal/provider/aws/compute"
-	"github.com/adu013/karnadhar/internal/provider/aws/database"
-	ecssystem "github.com/adu013/karnadhar/internal/provider/aws/ecs"
-	elbsystem "github.com/adu013/karnadhar/internal/provider/aws/elb"
-	iamsystem "github.com/adu013/karnadhar/internal/provider/aws/iam"
-	"github.com/adu013/karnadhar/internal/provider/aws/lambda"
-	networking "github.com/adu013/karnadhar/internal/provider/aws/networking"
-	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.18.0"
+const version = "0.19.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -32,12 +22,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	// CMD: `karnadhar version` OR `karnadhar --version` OR `karnadhar -v`
 	cmd := os.Args[1]
 	if cmd == "version" || cmd == "--version" || cmd == "-v" {
 		fmt.Printf("kd version %s\n", version)
 		return
 	}
 
+	// CMD: `karnadhar help` OR `karnadhar --help` OR karnadhar -h`
 	if cmd == "help" || cmd == "--help" || cmd == "-h" {
 		printUsage()
 		return
@@ -66,23 +58,23 @@ func main() {
 	if err != nil {
 		fatal("%v", err)
 	}
-	if projCfg.Backend == "local" {
-		localMode = true
-	}
-
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(projCfg.Region))
-	if err != nil && !localMode {
-		fatal("failed to load aws config: %v", err)
-	}
-
-	var store migration.Store
 	if localMode {
-		store = migration.NewLocalStore(filepath.Join(workDir, "migrations"))
-	} else {
-		store, err = migration.NewZeroConfigS3Store(ctx, awsCfg, projCfg.Project, projCfg.Environment, projCfg.StateBucket)
+		projCfg.Backend = "local"
+	}
+
+	var (
+		store migration.Store
+		eng   *engine.Engine
+	)
+
+	switch projCfg.Provider {
+	case "aws":
+		store, eng, err = awsprovider.Setup(ctx, workDir, projCfg)
 		if err != nil {
 			fatal("%v", err)
 		}
+	default:
+		fatal("unsupported cloud provider %q (supported: aws)", projCfg.Provider)
 	}
 
 	// `karnadhar status` works offline without calling the AWS APIs
@@ -108,28 +100,6 @@ func main() {
 	if len(resources) == 0 && cmd != "adopt" {
 		fatal("no *.kd.yaml files found in %s", workDir)
 	}
-
-	// Write engine & register cloud resource reconcilers
-	eng := engine.New(store)
-	eng.Register(awsprovider.NewS3BucketReconciler(awsCfg))
-	eng.Register(iamsystem.NewPolicyReconciler(awsCfg))
-	eng.Register(iamsystem.NewRoleReconciler(awsCfg))
-	eng.Register(networking.NewVPCReconciler(awsCfg))
-	eng.Register(networking.NewSubnetReconciler(awsCfg))
-	eng.Register(networking.NewInternetGatewayReconciler(awsCfg))
-	eng.Register(networking.NewRouteTableReconciler(awsCfg))
-	eng.Register(networking.NewSecurityGroupReconciler(awsCfg))
-	eng.Register(compute.NewEC2Reconciler(awsCfg))
-	eng.Register(elbsystem.NewListenerReconciler(awsCfg))
-	eng.Register(elbsystem.NewTargetGroupReconciler(awsCfg))
-	eng.Register(elbsystem.NewLoadBalancerReconciler(awsCfg))
-	eng.Register(database.NewRDSReconciler(awsCfg))
-	eng.Register(route53system.NewHostedZoneReconciler(awsCfg))
-	eng.Register(route53system.NewRecordReconciler(awsCfg))
-	eng.Register(ecssystem.NewClusterReconciler(awsCfg))
-	eng.Register(ecssystem.NewServiceReconciler(awsCfg))
-	eng.Register(lambda.NewFunctionReconciler(awsCfg))
-	eng.Register(amplify.NewAppReconciler(awsCfg))
 
 	switch cmd {
 	case "adopt":

@@ -1,4 +1,4 @@
-package aws
+package tags
 
 import (
 	"github.com/aws/aws-sdk-go-v2/aws"

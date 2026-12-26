@@ -7,7 +7,7 @@ import (
 
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/internal/provider/aws/tags"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
@@ -27,7 +27,7 @@ func (r *RouteTableReconciler) Kind() string { return "RouteTable" }
 
 func FindRouteTableByName(ctx context.Context, client *ec2.Client, name string) (*types.RouteTable, error) {
 	describeInputRT := &ec2.DescribeRouteTablesInput{
-		Filters: awsprovider.NameFilters(name),
+		Filters: tags.NameFilters(name),
 	}
 	out, err := client.DescribeRouteTables(ctx, describeInputRT)
 	if err != nil {
@@ -194,7 +194,7 @@ func (r *RouteTableReconciler) Apply(ctx context.Context, res manifest.ResourceM
 			TagSpecifications: []types.TagSpecification{
 				{
 					ResourceType: types.ResourceTypeRouteTable,
-					Tags:         awsprovider.KarnadharTags(res.Name),
+					Tags:         tags.KarnadharTags(res.Name),
 				},
 			},
 		})
