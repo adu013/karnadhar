@@ -13,6 +13,7 @@ import (
 	"github.com/adu013/karnadhar/internal/manifest"
 	"github.com/adu013/karnadhar/internal/migration"
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/internal/provider/aws/amplify"
 	compute "github.com/adu013/karnadhar/internal/provider/aws/compute"
 	"github.com/adu013/karnadhar/internal/provider/aws/database"
 	ecssystem "github.com/adu013/karnadhar/internal/provider/aws/ecs"
@@ -23,7 +24,7 @@ import (
 	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.17.0"
+const version = "0.18.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -128,6 +129,7 @@ func main() {
 	eng.Register(ecssystem.NewClusterReconciler(awsCfg))
 	eng.Register(ecssystem.NewServiceReconciler(awsCfg))
 	eng.Register(lambda.NewFunctionReconciler(awsCfg))
+	eng.Register(amplify.NewAppReconciler(awsCfg))
 
 	switch cmd {
 	case "adopt":

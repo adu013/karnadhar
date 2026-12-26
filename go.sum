@@ -14,6 +14,8 @@ github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.20 h1:6w1/IgCQ1c1Z6MqCd8
 github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.20/go.mod h1:A1jumYEo8ceKoQlC9WXX4lBGSJHrjEUthYGZDhDSOeg=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 h1:XKIkHY7yRHnTJrixMmcA1qIm3qenDe/vmOtf/xiuWYE=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15/go.mod h1:HqYW3gHCQl0tF6dO7kXgc0wFe1Yng0hgCEI7Xa3rK54=
+github.com/aws/aws-sdk-go-v2/service/amplify v1.51.3 h1:skHjcpvuJvoPXNCbKkGNm1GgJbBnd1I05RUxddCdB70=
+github.com/aws/aws-sdk-go-v2/service/amplify v1.51.3/go.mod h1:uMVhHC9yzyrMS1PFXVw2Sgimrv0uJel26SjMKmzRMj0=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.352.1 h1:2LqKHEEOb6Pch+OU7WqAMHw4PzluQ/wbcWJy4dWCi3k=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.352.1/go.mod h1:3xbRIBGZ3YlC119xPhTAVlwJYjnk4soJbEXWAXkWZvQ=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2 h1:RHlL29+mIuRJ4qGDete8gXsXfnhtIgAH+PFianL6kMc=
