@@ -24,11 +24,17 @@ type ProjectConfig struct {
 	StateBucket string `yaml:"stateBucket"`
 }
 
+// LifecycleConfig holds resource Lifecycle policies (e.g., preventDestroy)
+type LifecycleConfig struct {
+	PreventDestroy bool `yaml:"preventDestroy,omitempty"`
+}
+
 // ResourceManifest represents a single resource block inside a .kd.yaml file.
 type ResourceManifest struct {
-	Kind string         `yaml:"kind"`
-	Name string         `yaml:"name"`
-	Spec map[string]any `yaml:"spec"`
+	Kind      string          `yaml:"kind"`
+	Name      string          `yaml:"name"`
+	Lifecycle LifecycleConfig `yaml:"lifecycle,omitempty"`
+	Spec      map[string]any  `yaml:"spec"`
 }
 
 func (r ResourceManifest) ID() string {
@@ -201,9 +207,10 @@ func (r ResourceManifest) ResolveRefs(outputs map[string]map[string]string) (Res
 	}
 	specMap, _ := resolvedSpec.(map[string]any)
 	return ResourceManifest{
-		Kind: r.Kind,
-		Name: r.Name,
-		Spec: specMap,
+		Kind:      r.Kind,
+		Name:      r.Name,
+		Lifecycle: r.Lifecycle,
+		Spec:      specMap,
 	}, nil
 }
 

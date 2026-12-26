@@ -23,7 +23,7 @@ import (
 	route53system "github.com/adu013/karnadhar/internal/provider/aws/route53"
 )
 
-const version = "0.16.0"
+const version = "0.17.0"
 
 func main() {
 	if len(os.Args) < 2 {
