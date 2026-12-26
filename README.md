@@ -38,9 +38,11 @@ mkdir my-infra && cd my-infra
 
 Configure your target environment in `config.yaml`:
 ```yaml
-project: demo-app
-environment: dev
-region: ap-southeast-2
+project: my-app
+environment: prod
+provider: aws
+region: ap-south-1
+backend: s3
 ```
 
 ### 3. Declare Your Infrastructure (`stack.kd.yaml`)
@@ -124,7 +126,7 @@ karnadhar status --local
 * `--local`: Store CSV audit logs and `.lock` in `./migrations/` instead of S3.
 * `--live`: Query live cloud state during `status` checks.
 
-## Supported AWS Resources (v0.15.0)
+## Supported AWS Resources
 
 * **Networking & DNS:** `VPC`, `Subnet`, `InternetGateway`, `RouteTable`, `SecurityGroup`, `LoadBalancer` (ALB), `Listener`, `TargetGroup`, `Route53HostedZone`, `Route53Record`
 * **Compute, Containers & Serverless:** `EC2Instance`, `ECSCluster`, `ECSService`, `LambdaFunction`
@@ -154,7 +156,8 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [x] **v0.16:** `Route53HostedZone` (public and private VPC-associated DNS hosted zones).
 * [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
-* [x] v0.18: AmplifyApp
+* [x] **v0.18:** `AmplifyApp`
+* [x] **v0.19:** Cloud-agnostic core & standalone AWS provider isolation
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
