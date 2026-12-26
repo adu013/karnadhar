@@ -154,6 +154,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [x] **v0.16:** `Route53HostedZone` (public and private VPC-associated DNS hosted zones).
 * [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
+* [x] v0.18: AmplifyApp
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
