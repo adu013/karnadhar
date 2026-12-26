@@ -82,6 +82,19 @@ karnadhar drift            # Alias for live drift check (exits with code 2 on dr
 karnadhar destroy          # Tear down resources in reverse dependency order
 ```
 
+### Lifecycle & Destroy Protection
+Protect stateful databases and critical infrastructure from accidental `karnadhar destroy` runs by adding `lifecycle.preventDestroy: true`. Karnadhar automatically shields both the protected resource and all of its upstream DAG dependencies (such as its `VPC` and `Subnet`), and enables AWS-level `DeletionProtection` on `RDSInstance`:
+
+```yaml
+kind: RDSInstance
+name: prod-postgres
+lifecycle:
+  preventDestroy: true
+spec:
+  engine: postgres
+  instanceClass: db.t4g.micro
+```
+
 ### Extra
 ```bash
 # Import live cloud resources into YAML and the state ledger
@@ -140,7 +153,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
 * [x] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [x] **v0.16:** `Route53HostedZone` (public and private VPC-associated DNS hosted zones).
-* [ ] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
+* [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
