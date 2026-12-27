@@ -35,11 +35,12 @@ import (
 	"github.com/adu013/karnadhar/internal/engine"
 	"github.com/adu013/karnadhar/internal/manifest"
 	"github.com/adu013/karnadhar/internal/migration"
+	"github.com/adu013/karnadhar/internal/scaffold"
 
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 )
 
-const version = "0.20.1"
+const version = "0.21.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -57,6 +58,12 @@ func main() {
 	// CMD: `karnadhar help` OR `karnadhar --help` OR karnadhar -h`
 	if cmd == "help" || cmd == "--help" || cmd == "-h" {
 		printUsage()
+		return
+	}
+
+	// CMD `karnadhar init`
+	if cmd == "init" {
+		runInit()
 		return
 	}
 
@@ -316,4 +323,47 @@ Flags:
 func fatal(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "Error:"+format+"\n", args...)
 	os.Exit(1)
+}
+
+func runInit() {
+	var opts scaffold.InitOptions
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--local":
+			opts.Backend = "local"
+		case "--force", "-f":
+			opts.Force = true
+		case "--project":
+			if i+1 >= len(args) {
+				fatal("--project requires a value")
+			}
+			opts.Project = args[i+1]
+			i++
+		case "--env":
+			if i+1 >= len(args) {
+				fatal("--env requires a value")
+			}
+			opts.Environment = args[i+1]
+			i++
+		case "--region":
+			if i+1 >= len(args) {
+				fatal("--region requires a value")
+			}
+			opts.Region = args[i+1]
+			i++
+		case "--template", "-t":
+			if i+1 >= len(args) {
+				fatal("--template requires a value")
+			}
+			opts.Template = args[i+1]
+			i++
+		default:
+			fatal("unknown init flag: %s", args[i])
+		}
+	}
+
+	if err := scaffold.Run(opts); err != nil {
+		fatal("init failed: %v", err)
+	}
 }
