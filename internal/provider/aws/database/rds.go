@@ -146,6 +146,7 @@ func (r *RDSReconciler) Plan(ctx context.Context, res manifest.ResourceManifest)
 	wantEngine := strings.TrimSpace(res.GetString("engine", "postgres"))
 	wantClass := strings.TrimSpace(res.GetString("instanceClass", "db.t4g.micro"))
 	wantStorage := int32(res.GetInt("allocatedStorage", 20))
+	wantProtected := res.Lifecycle.PreventDestroy
 	subnets := parseSubnetIDs(res)
 	if len(subnets) < 2 {
 		return engine.Diff{}, fmt.Errorf("RDSInstance %q: at least 2 subnetIds (or subnetIdsCsv) across 2 AZs are required", res.Name)
@@ -159,8 +160,8 @@ func (r *RDSReconciler) Plan(ctx context.Context, res manifest.ResourceManifest)
 		return engine.Diff{
 			Action: engine.ActionCreate,
 			Summary: fmt.Sprintf(
-				"Create RDSInstance %q (engine=%s, class=%s, storage=%dGB)",
-				res.Name, wantEngine, wantClass, wantStorage,
+				"Create RDSInstance %q (engine=%s, class=%s, storage=%dGB, deletionProtection=%v)",
+				res.Name, wantEngine, wantClass, wantStorage, wantProtected,
 			),
 		}, nil
 	}
@@ -174,12 +175,13 @@ func (r *RDSReconciler) Plan(ctx context.Context, res manifest.ResourceManifest)
 
 	gotClass := aws.ToString(live.DBInstanceClass)
 	gotStorage := aws.ToInt32(live.AllocatedStorage)
-	if gotClass != wantClass || gotStorage < wantStorage {
+	gotProtected := aws.ToBool(live.DeletionProtection)
+	if gotClass != wantClass || gotStorage < wantStorage || gotProtected != wantProtected {
 		return engine.Diff{
 			Action: engine.ActionUpdate,
 			Summary: fmt.Sprintf(
-				"Update RDSInstance %q (class: %s -> %s, storage: %dGB -> %dGB)",
-				res.Name, gotClass, wantClass, gotStorage, wantStorage,
+				"Update RDSInstance %q (class: %s -> %s, storage: %dGB -> %dGB, deletionProtection: %v -> %v)",
+				res.Name, gotClass, wantClass, gotStorage, wantStorage, gotProtected, wantProtected,
 			),
 		}, nil
 	}
@@ -198,6 +200,7 @@ func (r *RDSReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 	wantDBName := strings.TrimSpace(res.GetString("dbName", "appdb"))
 	wantUser := strings.TrimSpace(res.GetString("masterUsername", "postgres"))
 	wantPublic := res.GetBool("publiclyAccessible", false)
+	wantProtected := res.Lifecycle.PreventDestroy
 	manageSecret := res.GetBool("manageMasterUserPassword", true)
 	passwordEnv := strings.TrimSpace(res.GetString("masterPasswordEnv", ""))
 	subnets := parseSubnetIDs(res)
@@ -223,6 +226,7 @@ func (r *RDSReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 			MasterUsername:       aws.String(wantUser),
 			DBSubnetGroupName:    aws.String(dbSubGroup),
 			PubliclyAccessible:   aws.Bool(wantPublic),
+			DeletionProtection:   aws.Bool(wantProtected),
 			Tags:                 rdsTags(res.Name),
 		}
 		if wantVersion != "" {
@@ -270,9 +274,10 @@ func (r *RDSReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 		}
 		gotClass := aws.ToString(live.DBInstanceClass)
 		gotStorage := aws.ToInt32(live.AllocatedStorage)
-		if gotClass != wantClass || gotStorage < wantStorage {
+		gotProtected := aws.ToBool(live.DeletionProtection)
+		if gotClass != wantClass || gotStorage < wantStorage || gotProtected != wantProtected {
 			modInput := &rds.ModifyDBInstanceInput{
-				DBInstanceIdentifier: aws.String(wantClass),
+				DBInstanceIdentifier: aws.String(res.Name),
 				ApplyImmediately:     aws.Bool(true),
 			}
 			if gotClass != wantClass {
@@ -280,6 +285,9 @@ func (r *RDSReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 			}
 			if gotStorage < wantStorage {
 				modInput.AllocatedStorage = aws.Int32(wantStorage)
+			}
+			if gotProtected != wantProtected {
+				modInput.DeletionProtection = aws.Bool(wantProtected)
 			}
 			if _, err := r.client.ModifyDBInstance(ctx, modInput); err != nil {
 				return nil, fmt.Errorf("modify rds instance %s: %w", res.Name, err)
@@ -304,9 +312,9 @@ func (r *RDSReconciler) Apply(ctx context.Context, res manifest.ResourceManifest
 	}
 
 	return map[string]string{
-		"id":      aws.ToString(live.DBInstanceIdentifier),
-		"enpoint": endpoint,
-		"port":    port,
+		"id":       aws.ToString(live.DBInstanceIdentifier),
+		"endpoint": endpoint,
+		"port":     port,
 	}, nil
 }
 
@@ -346,7 +354,7 @@ func (r *RDSReconciler) Destroy(ctx context.Context, res manifest.ResourceManife
 	groupName := subnetGroupName(res.Name)
 	if _, err := r.client.DeleteDBSubnetGroup(ctx, &rds.DeleteDBSubnetGroupInput{
 		DBSubnetGroupName: aws.String(groupName),
-	}); err != nil && isRDSNotFound(err) {
+	}); err != nil && !isRDSNotFound(err) {
 		return fmt.Errorf("delete db subnet group %s: %w", groupName, err)
 	}
 
