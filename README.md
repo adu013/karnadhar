@@ -144,7 +144,7 @@ Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to yo
 
 ## Roadmap
 
-* [x] **v0.1 – v0.6:** Core YAML parser, `\${Kind.name.field}` dependency resolver, topological DAG engine, CSV audit migrations, and foundational AWS providers (`VPC`, `Subnet`, `IGW`, `RouteTable`, `SecurityGroup`, `EC2`, `RDS`, `S3`).
+* [x] **v0.1 – v0.6:** Core YAML parser, `${Kind.name.field}` dependency resolver, topological DAG engine, CSV audit migrations, and foundational AWS providers (`VPC`, `Subnet`, `IGW`, `RouteTable`, `SecurityGroup`, `EC2`, `RDS`, `S3`).
 * [x] **v0.7:** Zero-config S3 state backend with auto-hardening and atomic `If-None-Match` distributed locking (`kd unlock`).
 * [x] **v0.8:** Live cloud resource adoption (`kd adopt`) to import existing AWS resources into `*.kd.yaml`.
 * [x] **v0.9:** Live drift detection (`kd drift` / `kd status --live`) and state-aware dependency resolution during `plan`.
@@ -158,6 +158,7 @@ Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to yo
 * [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection).
 * [x] **v0.18:** `AmplifyApp`
 * [x] **v0.19:** Cloud-agnostic core & standalone AWS provider isolation
+* [x] **v0.20:** AWS-level `RDSInstance` `DeletionProtection` synced with `lifecycle.preventDestroy`.
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
