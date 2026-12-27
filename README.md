@@ -15,9 +15,8 @@
 * **Clean, Familiar YAML:** Describe your infrastructure in concise `.kd.yaml` files that read like clear documentation.
 * **Live Cloud Truth:** Every `plan` and `migrate` queries live cloud APIs directly, reconciling reality with your desired specification.
 * **Automatic Dependency Graph:** Reference outputs across resources (`${VPC.main.id}`, `${Subnet.public-1.id}`) and Karnadhar orders creation and reverse teardown automatically.
-* **Human-Readable Audit Ledger:** Every change is recorded in plain, timestamped CSV files (`<UTC>-update.csv`, `<UTC>-state.csv`, `applied.csv`)—easy to inspect in Git, terminal tools, or spreadsheets.
+* **SQL-Migration-Style CSV Audit Ledger:** Every `migrate`, `adopt`, or `destroy` writes plain, timestamped CSV files (`<UTC>-update.csv`, `<UTC>-state.csv`, and an append-only `applied.csv` with SHA-256 checksums)—easy to inspect in Git, terminal tools, spreadsheets, or compliance audits.
 * **Zero-Config S3 State & Distributed Locking:** Automatically bootstraps and hardens `karnadhar-state-<account>-<region>` (AES256 encryption, versioning, public access blocked) and prevents concurrent runs via atomic S3 conditional writes (`If-None-Match: *`).
-* **SQL-Migration-Style CSV Audit Trail:** Every `migrate`, `adopt`, or `destroy` writes `<UTC>-update.csv`, `<UTC>-state.csv`, and an append-only `applied.csv` with SHA-256 checksums—readable in Git, Excel, or compliance tools.
 * **Brownfield Cloud Adoption (`kd adopt`):** Import existing console-created AWS resources into declarative `*.kd.yaml` files and your state ledger in one command.
 * **Live Drift Detection (`kd drift`):** Detect out-of-band console edits (`IN_SYNC`, `DRIFTED`, `MISSING`, `ORPHANED`) with CI-friendly exit codes (`0` clean, `2` drift detected).
 
@@ -57,7 +56,7 @@ spec:
 kind: Subnet
 name: demo-app-dev-public-subnet-1
 spec:
-  vpcId: "\${VPC.demo-app-dev-vpc.id}"
+  vpcId: "${VPC.demo-app-dev-vpc.id}"
   cidrBlock: 10.0.1.0/24
   availabilityZone: ap-southeast-2a
   mapPublicIpOnLaunch: true
@@ -67,14 +66,14 @@ name: demo-app-dev-web-1
 spec:
   imageId: ami-0b987af074c2b722b
   instanceType: t3.micro
-  subnetId: "\${Subnet.demo-app-dev-public-subnet-1.id}"
+  subnetId: "${Subnet.demo-app-dev-public-subnet-1.id}"
   userData: |
     #!/bin/bash
     echo "Hello from Karnadhar!" > /var/tmp/karnadhar.txt
 ```
 
 
-### 3. Plan, Migrate, Check Drift & Destroy
+### 4. Plan, Migrate, Check Drift & Destroy
 ```bash
 karnadhar plan             # Preview infrastructure diff against live AWS
 karnadhar migrate          # Apply changes in dependency order & write CSV audit logs
@@ -133,10 +132,11 @@ karnadhar status --local
 * **Security & Identity:** `IAMRole`, `IAMPolicy`
 * **Database:** `RDSInstance`
 * **Storage:** `S3Bucket`
+* **Frontend & Hosting:** `AmplifyApp`
 
 ## Audit & State Ledger
 
-Every `migrate` or `destroy` writes plain-text audit records inside `migrations/`:
+Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to your configured state backend (`s3://karnadhar-state-<account>-<region>/<project>/<env>/migrations/` by default, or `./migrations/` when using `--local`):
 
 * `<UTC>-update.csv` — Exact `CREATE`, `UPDATE`, or `DELETE` actions executed, actor, and timestamp.
 * `<UTC>-state.csv` — Point-in-time snapshot of live cloud resource IDs (`vpc-...`, `subnet-...`, `i-...`).
@@ -155,7 +155,7 @@ Every `migrate` or `destroy` writes plain-text audit records inside `migrations/
 * [x] **v0.14:** `ECSCluster` & `ECSService` (Fargate task definitions and ALB-backed services).
 * [x] **v0.15:** `LambdaFunction` (serverless functions, runtimes, environment config, IAM execution roles).
 * [x] **v0.16:** `Route53HostedZone` (public and private VPC-associated DNS hosted zones).
-* [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection and RDS deletion protection).
+* [x] **v0.17:** `lifecycle.preventDestroy` (engine-level destroy protection).
 * [x] **v0.18:** `AmplifyApp`
 * [x] **v0.19:** Cloud-agnostic core & standalone AWS provider isolation
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
