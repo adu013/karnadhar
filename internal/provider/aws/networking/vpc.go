@@ -68,7 +68,7 @@ func (r *VPCReconciler) Plan(ctx context.Context, res manifest.ResourceManifest)
 		return engine.Diff{
 			Action: engine.ActionCreate,
 			Summary: fmt.Sprintf(
-				"Create VPC %q (cidr=%s, dnsHostnames=%v, dnsDupport=%v)",
+				"Create VPC %q (cidr=%s, dnsHostnames=%v, dnsSupport=%v)",
 				res.Name, wantCIDR, wantDNSHostnames, wantDNSSupport,
 			),
 		}, nil
