@@ -1,3 +1,28 @@
+// Command karnadhar (kd) is a declarative YAML Infrastructure-as-Code CLI
+// with live cloud reconciliation, topological DAG dependency resolution,
+// zero-config S3 distributed state locking, and CSV audit migrations.
+//
+// Usage:
+//
+//	karnadhar <command> [flags]
+//
+// Commands:
+//
+//	adopt    Import an existing AWS resource into *.kd.yaml and state ledger
+//	plan     Preview infrastructure changes against live AWS
+//	migrate  Apply changes and record timestamped CSV migrations
+//	status   Show applied migration history from migrations/applied.csv
+//	drift    Compare declared manifests and state ledger against live cloud state
+//	destroy  Tear down resources defined in *.kd.yaml
+//	unlock   Force-release a stale state lock (.lock)
+//	version  Print karnadhar version
+//
+// Flags:
+//
+//	--local  Use local ./migrations/ directory instead of zero-config S3 backend
+//	--live   Query live cloud state during status checks
+//
+// See https://github.com/adu013/karnadhar for quickstart guides and manifests.
 package main
 
 import (
@@ -14,7 +39,7 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 )
 
-const version = "0.20.0"
+const version = "0.20.1"
 
 func main() {
 	if len(os.Args) < 2 {
