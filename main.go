@@ -43,7 +43,7 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 )
 
-const version = "0.22.1"
+const version = "0.23.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -340,6 +340,8 @@ func runInit() {
 			opts.Backend = "local"
 		case "--force", "-f":
 			opts.Force = true
+		case "--cursor":
+			opts.Cursor = true
 		case "--project":
 			if i+1 >= len(args) {
 				fatal("--project requires a value")

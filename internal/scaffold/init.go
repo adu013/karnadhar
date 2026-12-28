@@ -16,6 +16,7 @@ type InitOptions struct {
 	Backend     string
 	Template    string
 	Force       bool
+	Cursor      bool
 }
 
 func Run(opts InitOptions) error {
@@ -75,7 +76,7 @@ func checkExistingFiles(dir string, force bool) error {
 	if force {
 		return nil
 	}
-	for _, name := range []string{"config.yaml", "stack.kd.yaml"} {
+	for _, name := range []string{"config.yaml", "stack.kd.yaml", "AGENTS.md"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return fmt.Errorf("%s already exists in %s (pass --force to overwrite)", name, dir)
 		}
@@ -88,16 +89,21 @@ func writeProjectFiles(opts InitOptions) error {
 	if err != nil {
 		return err
 	}
+	agentDoc := renderAgentInstructions()
 	files := map[string]string{
 		"config.yaml": renderConfig(opts),
 		".gitignore":  renderGitignore(),
+		"AGENTS.md":   agentDoc,
+	}
+	if opts.Cursor {
+		files[".cursorrules"] = agentDoc
 	}
 	if stackYAML != "" {
 		files["stack.kd.yaml"] = stackYAML
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(opts.Dir, name), []byte(content), 0o644); err != nil {
-			return fmt.Errorf("Write %s: %w", name, err)
+			return fmt.Errorf("write %s: %w", name, err)
 		}
 	}
 	return nil
@@ -150,11 +156,15 @@ func printSummary(opts InitOptions) {
 		fmt.Printf("  - stack.kd.yaml (template: %s)\n", opts.Template)
 	}
 	fmt.Println("  - .gitignore")
+	fmt.Println("  - AGENTS.md")
+	if opts.Cursor {
+		fmt.Println("  - .cursorrules")
+	}
 	fmt.Println("\nNext Steps:")
 	if opts.Template != "empty" {
 		fmt.Println("  1. Review stack.kd.yaml")
 	} else {
-		fmt.Println("  1. add a *.kd.yaml resource manifest file")
+		fmt.Println("  1. Add a *.kd.yaml resource manifest file")
 	}
 	fmt.Println("  2. Run `karnadhar plan` to preview changes")
 	fmt.Println("  3. Run `karnadhar migrate` to apply your stack")
