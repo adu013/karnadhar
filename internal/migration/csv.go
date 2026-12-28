@@ -13,6 +13,13 @@ import (
 	"time"
 )
 
+type PlanRow struct {
+	Action  string
+	Kind    string
+	Name    string
+	Summary string
+}
+
 type UpdateRecord struct {
 	Timestamp string
 	Actor     string
@@ -78,6 +85,37 @@ func (m *Manager) WriteMigration(ctx context.Context, updates []UpdateRecord, st
 	}
 
 	prefix := m.NextPrefix()
+
+	updateBytes, err := marshalUpdateCSV(updates)
+	if err != nil {
+		return "", err
+	}
+
+	stateBytes, err := marshalStateCSV(states)
+	if err != nil {
+		return "", err
+	}
+
+	if err := m.store.WriteFile(ctx, fmt.Sprintf("%s-update.csv", prefix), updateBytes); err != nil {
+		return "", err
+	}
+	if err := m.store.WriteFile(ctx, fmt.Sprintf("%s-state.csv", prefix), stateBytes); err != nil {
+		return "", err
+	}
+	return prefix, nil
+}
+
+func (m *Manager) WritePlan(ctx context.Context, prefix string, rows []PlanRow) error {
+	return WritePlanCSV(ctx, m.store, prefix, rows)
+}
+
+func (m *Manager) WriteMigrationWithPrefix(ctx context.Context, prefix string, updates []UpdateRecord, states []StateRecord) (string, error) {
+	if len(updates) == 0 {
+		return "", nil
+	}
+	if prefix == "" {
+		prefix = m.NextPrefix()
+	}
 
 	updateBytes, err := marshalUpdateCSV(updates)
 	if err != nil {
@@ -261,4 +299,43 @@ func marshalStateCSV(records []StateRecord) ([]byte, error) {
 	}
 	w.Flush()
 	return buf.Bytes(), w.Error()
+}
+
+func WritePlanCSV(ctx context.Context, store Store, prefix string, rows []PlanRow) error {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	_ = w.Write([]string{"action", "kind", "name", "summary"})
+	for _, r := range rows {
+		_ = w.Write([]string{r.Action, r.Kind, r.Name, r.Summary})
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return err
+	}
+	return store.WriteFile(ctx, prefix+"-plan.csv", buf.Bytes())
+}
+
+func ReadPlanCSV(ctx context.Context, store Store, prefix string) ([]PlanRow, error) {
+	raw, err := store.ReadFile(ctx, prefix+"-plan.csv")
+	if err != nil {
+		return nil, err
+	}
+	r := csv.NewReader(bytes.NewReader(raw))
+	records, err := r.ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	var rows []PlanRow
+	for i, rec := range records {
+		if i == 0 || len(rec) < 4 {
+			continue
+		}
+		rows = append(rows, PlanRow{
+			Action:  rec[0],
+			Kind:    rec[1],
+			Name:    rec[2],
+			Summary: rec[3],
+		})
+	}
+	return rows, nil
 }

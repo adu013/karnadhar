@@ -108,3 +108,34 @@ func (s *LocalStore) ReleaseLock(_ context.Context) error {
 	}
 	return err
 }
+
+func (m Manager) LatestPendingPlan(ctx context.Context) (string, []PlanRow, error) {
+	planFiles, err := m.store.ListFiles(ctx, "-plan.csv")
+	if err != nil {
+		return "", nil, err
+	}
+	if len(planFiles) == 0 {
+		return "", nil, nil
+	}
+
+	applied, err := m.ListApplied(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	appliedSet := make(map[string]bool, len(applied))
+	for _, rec := range applied {
+		appliedSet[rec.Version] = true
+	}
+
+	for i := len(planFiles) - 1; i >= 0; i-- {
+		prefix := strings.TrimSuffix(planFiles[i], "-plan.csv")
+		if !appliedSet[prefix] {
+			rows, err := ReadPlanCSV(ctx, m.store, prefix)
+			if err != nil {
+				return "", nil, err
+			}
+			return prefix, rows, nil
+		}
+	}
+	return "", nil, nil
+}

@@ -8,14 +8,16 @@
 //
 // Commands:
 //
-//	adopt    Import an existing AWS resource into *.kd.yaml and state ledger
-//	plan     Preview infrastructure changes against live AWS
-//	migrate  Apply changes and record timestamped CSV migrations
-//	status   Show applied migration history from migrations/applied.csv
-//	drift    Compare declared manifests and state ledger against live cloud state
-//	destroy  Tear down resources defined in *.kd.yaml
-//	unlock   Force-release a stale state lock (.lock)
-//	version  Print karnadhar version
+//	  init       Scaffold a new Karnadhar project (config.yaml, stack.kd.yaml(*optional), .gitignore)
+//			adopt           Import an existing AWS resource into *.kd.yaml and state ledger
+//			plan            Preview infrastructure changes against live AWS
+//			migrate         Apply changes and record timestamped CSV migrations
+//		    makemigrations  Generate a reviewed <UTC-plan.csv> migration file without mutating state
+//			status          Show applied migration history from migrations/applied.csv
+//			drift           Compare declared manifests and state ledger against live cloud state
+//			destroy         Tear down resources defined in *.kd.yaml
+//			unlock          Force-release a stale state lock (.lock)
+//			version         Print karnadhar version
 //
 // Flags:
 //
@@ -30,6 +32,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/adu013/karnadhar/internal/engine"
@@ -40,7 +43,7 @@ import (
 	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
 )
 
-const version = "0.21.0"
+const version = "0.22.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -138,6 +141,8 @@ func main() {
 		runAdopt(ctx, eng, workDir, resources)
 	case "plan":
 		runPlan(ctx, eng, resources)
+	case "makemigrations":
+		runMakeMigrations(ctx, eng, resources)
 	case "migrate":
 		runMigrate(ctx, eng, resources)
 	case "drift", "status":
@@ -154,7 +159,7 @@ func main() {
 func runPlan(ctx context.Context, eng *engine.Engine, resources []manifest.ResourceManifest) {
 	items, err := eng.Plan(ctx, resources)
 	if err != nil {
-		fatal("plan failed: v", err)
+		fatal("plan failed: %v", err)
 	}
 
 	changes := 0
@@ -306,14 +311,15 @@ Usage:
   karnadhar <command>
 
 Commands:
-  adopt    Import an existing AWS resource into *.kd.yaml and state ledger
-  plan     Preview Infrastructure changes against live AWS
-  migrate  Apply changes and record timestamped CSV migrations
-  status   Show applied migration history from migrations/applied.csv
-  drift    Compare declared manifests and state ledger against live cloud state
-  destroy  Tear down resources defined in *.kd.yaml
-  unlock   Force-release a stale state lock (.lock)
-  version  Print karnadhar version
+  adopt           Import an existing AWS resource into *.kd.yaml and state ledger
+  plan            Preview Infrastructure changes against live AWS
+  makemigrations  Generate a reviewed <UTC-plan.csv> migration file without mutating state
+  migrate         Apply changes and record timestamped CSV migrations
+  status          Show applied migration history from migrations/applied.csv
+  drift           Compare declared manifests and state ledger against live cloud state
+  destroy         Tear down resources defined in *.kd.yaml
+  unlock          Force-release a stale state lock (.lock)
+  version         Print karnadhar version
 
 Flags:
   --local  Use local ./migrations/directory instead of zero-config S3 backend
@@ -366,4 +372,27 @@ func runInit() {
 	if err := scaffold.Run(opts); err != nil {
 		fatal("init failed: %v", err)
 	}
+}
+
+func runMakeMigrations(ctx context.Context, eng *engine.Engine, resources []manifest.ResourceManifest) {
+	prefix, rows, err := eng.MakeMigrations(ctx, resources)
+	if err != nil {
+		fatal("makemigrations failed: %v", err)
+	}
+	if len(rows) == 0 {
+		fmt.Println("No changes detected. Infrastructure is up to date.")
+		return
+	}
+
+	loc := eng.BackendLocation()
+	if !strings.HasSuffix(loc, "/") {
+		loc += "/"
+	}
+
+	fmt.Printf("Migrations for '%s':\n", prefix)
+	fmt.Printf("  %s%s-plan.csv\n", loc, prefix)
+	for _, r := range rows {
+		fmt.Printf("  - [%s] %s/%s: %s\n", r.Action, r.Kind, r.Name, r.Summary)
+	}
+	fmt.Println("\nReview the migration plan above, then run `karnadhar migrate` to apply.")
 }

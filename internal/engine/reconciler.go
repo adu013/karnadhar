@@ -264,6 +264,64 @@ func (e *Engine) Drift(ctx context.Context, resources []manifest.ResourceManifes
 	return report, nil
 }
 
+func (e *Engine) MakeMigrations(ctx context.Context, resources []manifest.ResourceManifest) (string, []migration.PlanRow, error) {
+	items, err := e.Plan(ctx, resources)
+	if err != nil {
+		return "", nil, err
+	}
+
+	var rows []migration.PlanRow
+	for _, item := range items {
+		if item.Diff.Action == ActionNoop {
+			continue
+		}
+		rows = append(rows, migration.PlanRow{
+			Action:  string(item.Diff.Action),
+			Kind:    item.Resource.Kind,
+			Name:    item.Resource.Name,
+			Summary: item.Diff.Summary,
+		})
+	}
+	if len(rows) == 0 {
+		return "", nil, nil
+	}
+
+	prefix := e.migrations.NextPrefix()
+	if err := e.migrations.WritePlan(ctx, prefix, rows); err != nil {
+		return "", nil, err
+	}
+	return prefix, rows, nil
+}
+
+func verifyPendingPlan(liveItems []PlanItem, pending []migration.PlanRow) error {
+	var liveRows []migration.PlanRow
+	for _, item := range liveItems {
+		if item.Diff.Action == ActionNoop {
+			continue
+		}
+		liveRows = append(liveRows, migration.PlanRow{
+			Action: string(item.Diff.Action),
+			Kind:   item.Resource.Kind,
+			Name:   item.Resource.Name,
+		})
+	}
+	if len(liveRows) != len(pending) {
+		return fmt.Errorf(
+			"pending migration plan is stale (expected %d changes live plan has %d); re-run 'karnadhar makemigrations'",
+			len(pending), len(liveRows),
+		)
+	}
+	for i := range pending {
+		if liveRows[i].Action != pending[i].Action || liveRows[i].Kind != pending[i].Kind || liveRows[i].Name != pending[i].Name {
+			return fmt.Errorf(
+				"pending migration plan mismatch at %s/%s (planned %s, live %s); re-run 'karnadhar migrations'",
+				pending[i].Kind, pending[i].Name, pending[i].Action, liveRows[i].Action,
+			)
+		}
+	}
+	return nil
+}
+
 // Migrate reconciles live infrastructure and writes <UTC>-update.csv, <UTC>-state.csv, and applied.csv.
 func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManifest) (string, []migration.UpdateRecord, error) {
 	ordered, err := TopoSort(resources)
@@ -278,6 +336,21 @@ func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManif
 	defer func() {
 		_ = e.migrations.Unlock(context.Background())
 	}()
+
+	pendingPrefix, pendingRows, err := e.migrations.LatestPendingPlan(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(pendingRows) > 0 {
+		livePlan, err := e.Plan(ctx, resources)
+		if err != nil {
+			return "", nil, err
+		}
+		if err := verifyPendingPlan(livePlan, pendingRows); err != nil {
+			return "", nil, err
+		}
+		fmt.Printf("Applying reviewed migration %s (%d planned change(s))...\n", pendingPrefix, len(pendingRows))
+	}
 
 	stateMap, err := e.migrations.LatestState(ctx)
 	if err != nil {
@@ -342,7 +415,7 @@ func (e *Engine) Migrate(ctx context.Context, resources []manifest.ResourceManif
 		states = append(states, s)
 	}
 
-	prefix, err := e.migrations.WriteMigration(ctx, updates, states)
+	prefix, err := e.migrations.WriteMigrationWithPrefix(ctx, pendingPrefix, updates, states)
 	if err != nil {
 		return "", nil, err
 	}
