@@ -76,6 +76,7 @@ spec:
 ### 4. Plan, Migrate, Check Drift & Destroy
 ```bash
 karnadhar plan             # Preview infrastructure diff against live AWS
+karnadhar makemigrations   # Generate a reviewed <UTC-plan.csv> migration file without mutating state
 karnadhar migrate          # Apply changes in dependency order & write CSV audit logs
 karnadhar status           # View applied migration history from applied.csv
 karnadhar status --live    # Compare manifests & state ledger against live AWS
@@ -139,6 +140,7 @@ karnadhar status --local
 
 Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to your configured state backend (`s3://karnadhar-state-<account>-<region>/<project>/<env>/migrations/` by default, or `./migrations/` when using `--local`):
 
+* `<UTC>-plan.csv` - Pending migration plan created by makemigrations and verified before apply.
 * `<UTC>-update.csv` — Exact `CREATE`, `UPDATE`, or `DELETE` actions executed, actor, and timestamp.
 * `<UTC>-state.csv` — Point-in-time snapshot of live cloud resource IDs (`vpc-...`, `subnet-...`, `i-...`).
 * `applied.csv` — Append-only history of applied migration batches.
@@ -161,6 +163,7 @@ Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to yo
 * [x] **v0.19:** Cloud-agnostic core & standalone AWS provider isolation
 * [x] **v0.20:** AWS-level `RDSInstance` `DeletionProtection` synced with `lifecycle.preventDestroy`.
 * [x] **v0.21:** Zero-friction project scaffolding (`karnadhar init` with `--template`, `--region`, `--env`, and `--local` flags).
+* [x] **v0.22:** PR-reviewable migration plans (karnadhar makemigrations+ stale-plan verification onmigrate).
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
