@@ -114,7 +114,7 @@ karnadhar status --local
 | Command | Description |
 | :--- | :--- |
 | `adopt <Kind> <name> <cloud-id>` | Import an existing AWS resource into `*.kd.yaml` (`--out adopted.kd.yaml`) and record an `ADOPT` migration |
-| `init` | Scaffold a new Karnadhar project (`config.yaml`, starter `stack.kd.yaml`, and `.gitignore`) |
+| `init` | Scaffold a new Karnadhar project (`config.yaml`, starter `stack.kd.yaml`, `.gitignore`, and `AGENTS.md` / `--cursor`) |
 | `plan` | Preview infrastructure changes against live AWS without mutating state |
 | `migrate` | Apply changes in topological DAG order and write timestamped CSV audit logs |
 | `status` | Show applied migration history from `applied.csv` (pass `--live` for real-time drift status) |
@@ -164,6 +164,7 @@ Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to yo
 * [x] **v0.20:** AWS-level `RDSInstance` `DeletionProtection` synced with `lifecycle.preventDestroy`.
 * [x] **v0.21:** Zero-friction project scaffolding (`karnadhar init` with `--template`, `--region`, `--env`, and `--local` flags).
 * [x] **v0.22:** PR-reviewable migration plans (karnadhar makemigrations+ stale-plan verification onmigrate).
+* [x] **v0.23:** AI-native editor scaffolding (`karnadhar init` generates `AGENTS.md` and optional `--cursor` `.cursorrules` for Cursor, Copilot, and Claude Code).
 * [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
 * [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
 * [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
