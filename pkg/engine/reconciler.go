@@ -6,8 +6,8 @@ import (
 	"os/user"
 	"time"
 
-	"github.com/adu013/karnadhar/internal/manifest"
-	"github.com/adu013/karnadhar/internal/migration"
+	"github.com/adu013/karnadhar/pkg/manifest"
+	"github.com/adu013/karnadhar/pkg/migration"
 )
 
 type Action string
@@ -526,4 +526,17 @@ func currentActor() string {
 		return u.Username
 	}
 	return "unknown"
+}
+
+func (e *Engine) LookupReconciler(kind string) (Reconciler, bool) {
+	r, ok := e.reconcilers[kind]
+	return r, ok
+}
+
+func (e *Engine) RegisteredKinds() []string {
+	kinds := make([]string, 0, len(e.reconcilers))
+	for k := range e.reconcilers {
+		kinds = append(kinds, k)
+	}
+	return kinds
 }

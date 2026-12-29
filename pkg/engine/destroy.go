@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/adu013/karnadhar/internal/manifest"
-	"github.com/adu013/karnadhar/internal/migration"
+	"github.com/adu013/karnadhar/pkg/manifest"
+	"github.com/adu013/karnadhar/pkg/migration"
 )
 
 const (

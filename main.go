@@ -35,12 +35,12 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/adu013/karnadhar/internal/engine"
-	"github.com/adu013/karnadhar/internal/manifest"
-	"github.com/adu013/karnadhar/internal/migration"
+	"github.com/adu013/karnadhar/internal/plugin"
 	"github.com/adu013/karnadhar/internal/scaffold"
-
-	awsprovider "github.com/adu013/karnadhar/internal/provider/aws"
+	"github.com/adu013/karnadhar/pkg/engine"
+	"github.com/adu013/karnadhar/pkg/manifest"
+	"github.com/adu013/karnadhar/pkg/migration"
+	"github.com/adu013/karnadhar/pkg/sdk"
 )
 
 const version = "0.23.0"
@@ -67,6 +67,12 @@ func main() {
 	// CMD `karnadhar init`
 	if cmd == "init" {
 		runInit()
+		return
+	}
+
+	// CMD `karnadhar plugin install aws` OR `karnadhar plugin list`
+	if cmd == "plugin" {
+		runPlugin()
 		return
 	}
 
@@ -102,15 +108,16 @@ func main() {
 		eng   *engine.Engine
 	)
 
-	switch projCfg.Provider {
-	case "aws":
-		store, eng, err = awsprovider.Setup(ctx, workDir, projCfg)
-		if err != nil {
-			fatal("%v", err)
-		}
-	default:
-		fatal("unsupported cloud provider %q (supported: aws)", projCfg.Provider)
+	binPath, err := plugin.Resolve(workDir, projCfg.Provider)
+	if err != nil {
+		fatal("%v", err)
 	}
+
+	client, store, eng, err := sdk.DialPlugin(binPath, workDir, projCfg)
+	if err != nil {
+		fatal("start provider %q: %v", projCfg.Provider, err)
+	}
+	defer client.Close()
 
 	// `karnadhar status` works offline without calling the AWS APIs
 	if cmd == "status" && !liveMode {
