@@ -43,7 +43,7 @@ import (
 	"github.com/adu013/karnadhar/pkg/sdk"
 )
 
-const version = "0.23.0"
+const version = "0.24.0"
 
 func main() {
 	if len(os.Args) < 2 {
