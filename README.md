@@ -8,6 +8,9 @@
 [![Go Reference](https://img.shields.io/badge/go.dev-reference-007d9c?style=flat-square&logo=go&logoColor=white%22)](https://go.dev/doc/#references)
 [![License](https://shields.io/badge/license-Apache%202-blue)](LICENSE)
 
+**Website:** [karnadhar.dev](https://karnadhar.dev) · **Documentation:** [docs.karnadhar.dev](https://docs.karnadhar.dev) · **Provider Plugins:** [adu013/karnadhar-providers](https://github.com/adu013/karnadhar-providers)
+
+
 **Karnadhar** (Sanskrit for *"helmsman"*) is a lightweight, open-source Infrastructure-as-Code CLI written in Go. Declare your cloud architecture in clean YAML manifests, preview live diffs directly against your cloud provider, and keep an immutable, human-readable audit trail of every change.
 
 ## Why Karnadhar?
@@ -22,7 +25,13 @@
 
 ## Quickstart
 
-### 1. Install
+### Prerequisites
+
+* **Go 1.25+** installed, with `$(go env GOPATH)/bin` added to your `PATH` (so `karnadhar` and installed provider plugins can be discovered).
+* **AWS Credentials** configured locally via `aws configure`, `AWS_PROFILE`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (when using the AWS provider).
+
+
+### Install Karnadhar
 ```bash
 go install github.com/adu013/karnadhar@latest
 ```
@@ -30,21 +39,38 @@ go install github.com/adu013/karnadhar@latest
 
 Ensure your AWS credentials are configured in your environment (`aws configure` or `AWS_PROFILE`).
 
-### 2. Initialize a Project
+### Install a Provider
+> Visit https://github.com/adu013/karnadhar-providers for more info.
+
+```bash
+karnadhar plugin install aws
+```
+
+### Initialize a Project
+
+#### OPTION A: Use prebuilt init command
+
+```bash
+mkdir my-infra && cd my-infra
+karnadhar init
+```
+
+#### OPTION B: Manually add files
+
 ```bash
 mkdir my-infra && cd my-infra
 ```
 
-Configure your target environment in `config.yaml`:
+[Mandatory] Configure your target environment in `config.yaml`:
 ```yaml
 project: my-app
 environment: prod
 provider: aws
-region: ap-south-1
+region: ap-southeast-2
 backend: s3
 ```
 
-### 3. Declare Your Infrastructure (`stack.kd.yaml`)
+### Declare Your Infrastructure (`stack.kd.yaml`)
 ```yaml
 kind: VPC
 name: demo-app-dev-vpc
@@ -72,8 +98,7 @@ spec:
     echo "Hello from Karnadhar!" > /var/tmp/karnadhar.txt
 ```
 
-
-### 4. Plan, Migrate, Check Drift & Destroy
+### Plan, Migrate, Check Drift & Destroy
 ```bash
 karnadhar plan             # Preview infrastructure diff against live AWS
 karnadhar makemigrations   # Generate a reviewed <UTC-plan.csv> migration file without mutating state
@@ -164,15 +189,14 @@ Every `migrate`, `adopt`, or `destroy` writes plain-text CSV audit records to yo
 * [x] **v0.20:** AWS-level `RDSInstance` `DeletionProtection` synced with `lifecycle.preventDestroy`.
 * [x] **v0.21:** Zero-friction project scaffolding (`karnadhar init` with `--template`, `--region`, `--env`, and `--local` flags).
 * [x] **v0.22:** PR-reviewable migration plans (karnadhar makemigrations+ stale-plan verification onmigrate).
-* [x] **v0.23:** AI-native editor scaffolding (`karnadhar init` generates `AGENTS.md` and optional `--cursor` `.cursorrules` for Cursor, Copilot, and Claude Code).
-* [ ] **v1.0:** Production MVP release & multi-cloud provider split (`karnadhar-providers` independent Go sub-modules for `/aws`, `/gcp`, and `/digitalocean`).
-* [ ] **v1.1:** DigitalOcean provider (`karnadhar-providers/digitalocean` — Droplets, VPCs, Firewalls, Managed Databases, Spaces).
-* [ ] **v1.2:** Automated unit test suite & GitHub Actions CI/CD (`go test -race`, `golangci-lint`, cross-platform release binaries).
+* [x] **v0.23:** AI-native editor scaffolding (`karnadhar init` creates `AGENTS.md` and optional `--cursor` `.cursorrules`).
+* [x] **v0.24:** Runtime `net/rpc` plugin split, public `pkg/sdk` interfaces, and external provider installation (`karnadhar plugin install`).
+* [ ] **v1.0.0-rc.1 -> v1.0.0:** Release Candidate hardening and General Availability launch alongside the standalone AWS provider (`aws/v1.0.0`).
 
 ## Contributing
 
-Contributions, bug reports, and resource provider PRs are warmly welcome. Open an issue to discuss new cloud resources or explore `internal/provider/aws/` to see how reconcilers are structured.
+Contributions, bug reports, and resource provider PRs are warmly welcome. Open an issue to discuss new cloud resources or explore `pkg/` & `internal/` to see how reconcilers are structured.
 
 ## License & Open-Source Guarantee
 
-**100% Apache 2.0** — Free and open-source forever, with no CLA required from contributors.
+**Apache 2.0** — Free and open-source forever, with no CLA required from contributors.
