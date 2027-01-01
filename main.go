@@ -43,7 +43,9 @@ import (
 	"github.com/adu013/karnadhar/pkg/sdk"
 )
 
-const version = "0.24.0"
+// version holds the current release version of the Karnadhar CLI.
+// Bump this value (or override via -ldflags "-X main.version=...") before tagging a release.
+const version = "v1.0.0-rc.1"
 
 func main() {
 	if len(os.Args) < 2 {
